@@ -1,0 +1,83 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
+
+const client = createClient('https://dybmkmohknbryzmnglwf.supabase.co','sb_publishable_2OQzoDMfcqUhqrt9OFiKTQ_dKFxptZw');
+const result = async operation => {
+  const {data,error} = await operation;
+  if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha inválidos.' : error.message);
+  return data;
+};
+const profile = user => client.from('colaboradoras').select('*').eq('usuario',user.id).maybeSingle();
+const serializeClose = row => ({...row, colaboradora:row.colaboradoras?.nome, mes:row.mes.slice(0,7)});
+
+export async function api(path, body) {
+  const [route, query] = path.split('?');
+  if (route === 'login') {
+    await result(client.auth.signInWithPassword({email:body.login.trim(),password:body.senha}));
+    return {};
+  }
+  if (route === 'logout') {
+    await result(client.auth.signOut({scope:'local'}));
+    return {};
+  }
+  const {session} = await result(client.auth.getSession());
+  if (!session && route === 'me') return {me:null,setup:false};
+  if (!session) throw new Error('Entre para continuar.');
+  const user = session.user;
+  const admin = user.app_metadata?.jow_role === 'admin';
+  if (route === 'me') {
+    const account = admin ? null : await result(profile(user));
+    if (!admin && !account) throw new Error('Seu usuário ainda não está vinculado a uma colaboradora.');
+    return {setup:false,me:{admin,nome:account?.nome || user.user_metadata?.nome || 'Administrador'}};
+  }
+  const closures = () => client.from('fechamentos').select('*,colaboradoras(nome)').order('mes',{ascending:false});
+  if (route === 'team') {
+    const [people,units,history] = await Promise.all([
+      result(client.from('colaboradoras').select('id,nome').order('nome')),
+      result(client.from('unidades').select('*').order('nome')),
+      result(closures())
+    ]);
+    return {accounts:people.map(person=>({...person,login:person.id})),units,history:history.map(serializeClose)};
+  }
+  if (route === 'dashboard') {
+    const params = new URLSearchParams(query);
+    const month = params.get('mes');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Selecione um mês válido.');
+    const account = await result(admin
+      ? client.from('colaboradoras').select('*').eq('id',params.get('login')).single()
+      : profile(user));
+    if (!account) throw new Error('Acesso ainda não vinculado.');
+    const first = month + '-01';
+    const next = new Date(first + 'T00:00:00Z');
+    next.setUTCMonth(next.getUTCMonth()+1);
+    const [unit,days,history,entries] = await Promise.all([
+      result(client.from('unidades').select('*').eq('id',account.unidade).single()),
+      result(client.from('diarios').select('dia,contatos,videos,comentarios').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('dia')),
+      result(closures().eq('colaboradora',account.id)),
+      result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false}))
+    ]);
+    const rows = history.map(serializeClose);
+    const closed = rows.find(row=>row.mes===month);
+    const total = days.reduce((sum,row)=>sum+row.contatos,0);
+    const bonus = closed?.bonus_contatos ?? (total>=unit.meta_maxima ? 75000 : total===unit.meta_inicial ? 50000 : total>unit.meta_inicial || !days.length ? null : 0);
+    return {unit,days,history:rows,closed,bonus,feedback:entries};
+  }
+  if (route === 'day') {
+    const account = await result(profile(user));
+    if (!account) throw new Error('Acesso ainda não vinculado.');
+    // Update only editable columns. Insert the date and owner only for a new row.
+    const table = () => client.from('diarios');
+    const values = {contatos:body.contatos,videos:body.videos,comentarios:body.comentarios};
+    const update = () => table().update(values).eq('colaboradora',account.id).eq('dia',body.dia).select('dia');
+    if ((await result(update())).length) return {};
+    const {error} = await table().insert({...values,colaboradora:account.id,dia:body.dia});
+    if (error?.code === '23505' && (await result(update())).length) return {};
+    if (error) throw new Error(error.message);
+    return {};
+  }
+  if (route === 'feedback') return result(client.from('feedback').insert({colaboradora:body.login,mes:body.mes+'-01',texto:body.texto}));
+  if (route === 'close') return result(client.rpc('aprovar_fechamento',{
+    p_colaboradora:body.login,p_mes:body.mes+'-01',p_em_dia:body.emDia,
+    p_bonus_contatos:body.bonusContatos,p_bonus_videos:body.bonusVideos,p_ajuda:body.ajuda,p_nota:body.nota
+  }));
+  throw new Error('Ação indisponível.');
+}
