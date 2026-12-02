@@ -66,10 +66,10 @@ export async function api(path, body) {
     if (!account) throw new Error('Acesso ainda não vinculado.');
     // Update only editable columns. Insert the date and owner only for a new row.
     const table = () => client.from('diarios');
-    const values = {contatos:body.contatos,videos:body.videos,comentarios:body.comentarios};
+    const values = {contatos:body.contatos,videos:body.videos};
     const update = () => table().update(values).eq('colaboradora',account.id).eq('dia',body.dia).select('dia');
     if ((await result(update())).length) return {};
-    const {error} = await table().insert({...values,colaboradora:account.id,dia:body.dia});
+    const {error} = await table().insert({...values,comentarios:'sem_avaliacao',colaboradora:account.id,dia:body.dia});
     if (error?.code === '23505' && (await result(update())).length) return {};
     if (error) throw new Error(error.message);
     return {};
