@@ -51,6 +51,18 @@
 <p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
 <form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button></form>
 </section>
+<section class="panel" aria-labelledby="driveTitle">
+<h2 id="driveTitle">Enviar vídeo ao Drive</h2>
+<p class="muted">Selecione o arquivo e a data de referência. Ele será salvo na pasta da sua loja e do mês. O envio não altera a quantidade de vídeos publicados no lançamento diário.</p>
+<form id="uploadForm" class="fields">
+<label>Data de referência<input name="dia" type="date" required></label>
+<label>Arquivo de vídeo<input name="arquivo" type="file" accept=".mp4,.mov,.webm,.m4v,.avi,video/*" required></label>
+<button id="uploadButton">Enviar vídeo</button>
+</form>
+<p id="uploadStatus" role="status" aria-live="polite" class="muted"></p>
+<progress id="uploadProgress" max="100" value="0" aria-label="Progresso do envio" hidden></progress>
+<h3>Arquivos enviados neste mês</h3><div id="driveFiles"></div>
+</section>
 <section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
 <section class="panel"><h2>Feedback do mês</h2><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
 <section id="close" class="panel" hidden>
@@ -70,7 +82,9 @@
 </main>
 <script type="module">
 import { api, firstAccess } from './api.mjs';
+import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
+let pendingUpload = null, uploading = false;
 const el = id => document.getElementById(id);
 const money = cents => (cents / 100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const month = el('month');
@@ -157,6 +171,7 @@ function showHistory(target, rows) {
 }
 function setDay(day) {
   selectedDay = day;
+  if (!uploading) fields('uploadForm').dia.value = day;
   const form = fields('dayForm');
   const record = model.days.find(row => row.dia === day);
   form.dia.value = day;
@@ -206,6 +221,19 @@ async function loadDashboard() {
   if (requestId !== loadId) return;
   model = next;
   const {unit,days,closed,bonus,history,feedback} = model;
+  showDriveFiles(model.files || []);
+  if (!uploading) {
+    try {
+      const driveState=await api('drive',{action:'status'});
+      if (requestId!==loadId) return;
+      el('uploadButton').disabled=!driveState.ready;
+      el('uploadStatus').textContent=driveState.ready?'Vídeos de até 2 GB.':'O envio aguarda a ativação da integração Google pela gestão.';
+    } catch {
+      if (requestId!==loadId) return;
+      el('uploadButton').disabled=true;
+      el('uploadStatus').textContent='Não foi possível conectar ao serviço de envio. Atualize a página para tentar novamente.';
+    }
+  }
   const unitWelcome = el('unitWelcome');
   unitWelcome.hidden = Boolean(current.admin);
   unitWelcome.dataset.unit = unit.id;
@@ -254,6 +282,21 @@ async function loadDashboard() {
   showHistory('history',history);
   el('detail').hidden = false;
 }
+function showDriveFiles(files) {
+  const region=el('driveFiles');
+  region.replaceChildren();
+  if(!files.length) {region.append(node('p','Nenhum arquivo enviado neste mês.','muted'));return;}
+  const list=node('ul');
+  for(const file of files) {
+    const item=node('li'), link=node('a',file.nome);
+    const url=new URL(file.drive_url);
+    if(url.origin==='https://drive.google.com') {link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';}
+    link.style.color='#afc5ff';
+    item.append(link,node('small',' · '+file.dia+' · '+(file.tamanho/1024/1024).toFixed(1)+' MB'));
+    list.append(item);
+  }
+  region.append(list);
+}
 async function loadTeam() {
   const last = person.value;
   const team = await api('team');
@@ -297,7 +340,7 @@ async function init() {
   await loadDashboard();
 }
 month.onchange = person.onchange = handle(loadDashboard);
-el('logout').onclick = handle(async () => {await api('logout',{});await init();});
+el('logout').onclick = handle(async () => {pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
 el('dayForm').onsubmit = handle(async () => {
   const form = fields('dayForm');
   await api('day',{dia:form.dia.value,contatos:form.contatos.valueAsNumber,videos:form.videos.valueAsNumber});
@@ -322,6 +365,43 @@ el('closeForm').onsubmit = handle(async () => {
   await loadDashboard();
   status('Fechamento aprovado.');
 });
+el('uploadForm').onsubmit = async event => {
+  event.preventDefault();
+  if(uploading) return;
+  const form=fields('uploadForm'), file=form.arquivo.files[0], dia=form.dia.value;
+  const collaborator=current.admin?person.value:'self';
+  const message=el('uploadStatus'), progress=el('uploadProgress');
+  try {
+    if(!file||!dia) throw new Error('Selecione a data e o vídeo.');
+    const mime=videoType(file);
+    if(!pendingUpload || pendingUpload.file!==file || pendingUpload.dia!==dia || pendingUpload.collaborator!==collaborator) pendingUpload={file,dia,collaborator};
+    uploading=true;
+    for(const control of [month,person,el('logout'),form.dia,form.arquivo,el('uploadButton')]) control.disabled=true;
+    progress.hidden=false;
+    message.textContent='Preparando envio…';
+    if(!pendingUpload.session) pendingUpload.session=await api('drive',{action:'start',dia,name:file.name,size:file.size,mime,colaboradora:person.value});
+    await uploadChunks(file,pendingUpload.session,bytes=>{
+      progress.value=Math.min(100,Math.round(bytes/file.size*100));
+      message.textContent='Enviando '+file.name+' — '+progress.value+'%';
+    });
+    message.textContent='Arquivo enviado. Confirmando no painel…';
+    await api('drive',{action:'complete',fileId:pendingUpload.session.fileId,colaboradora:person.value});
+    pendingUpload=null;
+    form.arquivo.value='';
+    month.value=dia.slice(0,7);
+    await loadDashboard();
+    message.textContent='Vídeo salvo no Drive e registrado no painel.';
+    el('uploadButton').textContent='Enviar vídeo';
+  } catch(error) {
+    message.textContent=error.message;
+    el('uploadButton').textContent=pendingUpload?.session?'Tentar novamente':'Enviar vídeo';
+  } finally {
+    uploading=false;
+    for(const control of [month,person,el('logout'),form.dia,form.arquivo,el('uploadButton')]) control.disabled=false;
+  }
+};
+fields('uploadForm').arquivo.onchange=()=>{pendingUpload=null;el('uploadButton').textContent='Enviar vídeo';};
+window.addEventListener('beforeunload',event=>{if(uploading){event.preventDefault();event.returnValue='';}});
 el('activateForm').onsubmit = handle(async () => {
   const form = fields('activateForm');
   if (form.senha.value !== form.confirmacao.value) throw new Error('As senhas não coincidem.');
