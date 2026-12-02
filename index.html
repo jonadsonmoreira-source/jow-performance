@@ -7,6 +7,12 @@
 <style>
 :root{color-scheme:dark;--bg:#101010;--panel:#1b1b1b;--line:#383838;--text:#f5f5f5;--muted:#bababa;--blue:#7197f7;font:16px system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}[hidden]{display:none!important}header{border-bottom:1px solid var(--line)}.shell{width:min(1080px,100% - 36px);margin:auto}.bar{height:70px;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:800;letter-spacing:-.04em;font-size:1.25rem}.logo span{color:var(--blue)}main{padding:34px 0 64px}h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1;margin:0 0 12px;letter-spacing:-.055em}h2{font-size:1.2rem;margin:0 0 14px}p{line-height:1.55}.muted,small{color:var(--muted)}.title{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin:16px 0}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px;margin-bottom:14px}.metric{margin:0}.metric strong{display:block;font-size:1.8rem;margin:8px 0}.accent{border-color:#526bb0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px;align-items:end}label{display:grid;gap:6px;font-size:.9rem}input,select,button,textarea{font:inherit;border-radius:8px;padding:9px 12px;min-height:42px}input,select,textarea{background:#121212;border:1px solid #575757;color:var(--text);width:100%}button{border:1px solid transparent;background:var(--blue);color:#101010;font-weight:700;cursor:pointer}button.secondary,.day{background:#242424;border-color:var(--line);color:var(--text)}button:disabled{opacity:.5;cursor:default}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.calendar small{text-align:center}.day{padding:4px;font-size:.9rem;min-width:0}.day.saved{border-color:var(--blue);color:#afc5ff}.day[aria-current=true]{outline:2px solid var(--blue)}.table{overflow-x:auto}table{width:100%;border-collapse:collapse}.breakdown summary{cursor:pointer;color:#afc5ff;font-weight:650}.breakdown dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;white-space:normal}.breakdown dd{margin:0;text-align:right}.breakdown .total{font-weight:750}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.compact{max-width:450px;margin:24px auto}.compact label{margin:12px 0}.notice{color:#ffc292}.actions{margin-top:12px}progress{width:100%;accent-color:var(--blue)}
+.unit-welcome{padding:clamp(20px,4vw,36px);border-inline-start:4px solid var(--unit-color,var(--blue));background:linear-gradient(105deg,color-mix(in srgb,var(--unit-color,var(--blue)) 12%,var(--panel)),var(--panel))}
+.unit-welcome[data-unit="matriz"]{--unit-color:#8daaff}
+.unit-welcome[data-unit="joinville"]{--unit-color:#71d8c3}
+.unit-welcome[data-unit="floripa"]{--unit-color:#f2bd77}
+.unit-welcome h2{font-size:clamp(1.4rem,4vw,2.1rem);margin-bottom:8px}
+.unit-welcome p{margin:0}
 </style>
 </head>
 <body>
@@ -27,12 +33,18 @@
 <div class="panel"><label>Consultar colaboradora<select id="person"></select></label></div>
 </section>
 <div id="detail" hidden>
+<section id="unitWelcome" class="panel unit-welcome" aria-labelledby="unitName" hidden>
+<h2 id="unitName"></h2>
+<p class="muted">Registre seus contatos e vídeos, acompanhe suas metas e consulte o feedback do mês.</p>
+</section>
 <section id="metrics" class="grid" aria-label="Indicadores do mês"></section>
 <section class="panel"><h2>Calendário de lançamentos</h2><p class="muted">As datas em azul têm lançamento salvo, inclusive os dias com zero.</p><div id="calendar" class="calendar"></div></section>
 <section id="entry" class="panel" hidden>
 <h2 id="entryTitle">Lançamento diário</h2>
-<form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos<input name="videos" type="number" min="0" max="1000000" required></label><label>Comentários<select name="comentarios"><option value="sem_avaliacao">Sem avaliação</option><option value="em_dia">Em dia</option><option value="pendente">Pendentes</option></select></label><button id="saveDay">Salvar dia</button></form>
+<p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
+<form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button></form>
 </section>
+<section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
 <section class="panel"><h2>Feedback do mês</h2><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
 <section id="close" class="panel" hidden>
 <h2>Aprovar fechamento</h2>
@@ -40,7 +52,7 @@
 <form id="closeForm" class="fields">
 <label>Contatos (R$)<input name="contatos" type="number" min="0" max="10000" step=".01" required></label>
 <label>Vídeos<select name="videos"><option value="0">R$ 0,00</option><option value="30000">R$ 300,00</option><option value="45000">R$ 450,00</option></select></label>
-<label>Comentários<select name="emDia"><option value="nao">Pendentes</option><option value="sim">Em dia</option></select></label>
+<label>Comentários<select name="emDia" required><option value="">Selecione após conferir na Meta</option><option value="nao">Pendentes</option><option value="sim">Em dia</option></select></label>
 <label>Ajuda de imagem (R$)<input name="ajuda" type="number" min="0" max="10000" value="0" step=".01" required></label>
 <label>Justificativa<input name="nota" maxlength="2000" required></label>
 <button>Aprovar mês</button>
@@ -142,7 +154,6 @@ function setDay(day) {
   form.dia.value = day;
   form.contatos.value = record?.contatos ?? '';
   form.videos.value = record?.videos ?? '';
-  form.comentarios.value = record?.comentarios ?? 'sem_avaliacao';
   for (const button of el('calendar').querySelectorAll('button')) {
     button.setAttribute('aria-current',String(button.dataset.day === day));
   }
@@ -159,6 +170,26 @@ function metric(label,value,note, progress) {
   }
   return card;
 }
+function showVideoWeeks(days, firstWeekOffset, monthLength) {
+  const videosByDay = new Map(days.map(row => [Number(row.dia.slice(-2)), row.videos]));
+  const rows = [];
+  for (let start = 1; start <= monthLength;) {
+    const end = Math.min(monthLength, start + 6 - (start === 1 ? firstWeekOffset : 0));
+    let total = 0;
+    let recorded = false;
+    for (let day = start; day <= end; day++) {
+      recorded ||= videosByDay.has(day);
+      total += videosByDay.get(day) ?? 0;
+    }
+    const row = node('tr');
+    const period = start === end ? String(start) : start + ' a ' + end;
+    const goal = total >= 3 ? '3 vídeos atingidos' : total === 2 ? '2 vídeos atingidos' : 'Em acompanhamento';
+    row.append(node('td',period),node('td',recorded ? total : '—'),node('td',recorded ? goal : 'Sem lançamentos'));
+    rows.push(row);
+    start = end + 1;
+  }
+  el('videoWeeks').replaceChildren(...rows);
+}
 async function loadDashboard() {
   const requestId = ++loadId;
   if (!month.value || (current.admin && !person.value)) {el('detail').hidden = true;return;}
@@ -167,6 +198,10 @@ async function loadDashboard() {
   if (requestId !== loadId) return;
   model = next;
   const {unit,days,closed,bonus,history,feedback} = model;
+  const unitWelcome = el('unitWelcome');
+  unitWelcome.hidden = Boolean(current.admin);
+  unitWelcome.dataset.unit = unit.id;
+  el('unitName').textContent = unit.nome;
   const sum = key => days.reduce((total,row) => total + row[key],0);
   const contacts = closed?.contatos ?? sum('contatos');
   const videos = closed?.videos ?? sum('videos');
@@ -175,7 +210,7 @@ async function loadDashboard() {
   el('metrics').replaceChildren(
     metric('Contatos', closed || days.length ? contacts : '—', 'Metas de ' + unit.meta_inicial + ' e ' + unit.meta_maxima,{max:unit.meta_maxima,value:contacts}),
     metric('Vídeos', closed || days.length ? videos : '—', closed ? money(closed.bonus_videos) + ' em bonificação' : 'Metas semanais de 2 e 3 vídeos'),
-    metric('Comentários', closed ? (closed.comentarios_em_dia ? 'Em dia' : 'Pendentes') : days.filter(row => row.comentarios==='em_dia').length + ' dias em dia',closed ? money(closed.bonus_comentarios) + ' em bonificação' : 'Conferência mensal na validação'),
+    metric('Comentários', closed ? (closed.comentarios_em_dia ? 'Em dia' : 'Pendentes') : 'Aguardando conferência',closed ? money(closed.bonus_comentarios) + ' em bonificação' : 'A gestão confere os comentários pela Meta'),
     metric(closed ? 'Bonificação aprovada' : 'Estimativa de contatos',closed ? money(bonusTotal) : bonus === null ? '—' : money(bonus),closed ? 'Ajuda de imagem separada · ' + money(closed.ajuda_imagem) : bonus === null && days.length ? 'Faixa intermediária em validação' : 'Valor parcial sujeito ao fechamento')
   );
   const calendar = el('calendar');
@@ -184,6 +219,7 @@ async function loadDashboard() {
   const first = (new Date(Date.UTC(year,index-1,1)).getUTCDay()+6)%7;
   for (let slot=0;slot<first;slot++) calendar.append(node('span'));
   const length = new Date(Date.UTC(year,index,0)).getUTCDate();
+  showVideoWeeks(days, first, length);
   const saved = new Set(days.map(row => row.dia));
   for (let day=1;day<=length;day++) {
     const date = month.value + '-' + String(day).padStart(2,'0');
@@ -198,7 +234,7 @@ async function loadDashboard() {
   el('entry').hidden = false;
   el('entryTitle').textContent = readOnly ? 'Consultar lançamento diário' : 'Lançamento diário';
   el('saveDay').hidden = readOnly;
-  for (const name of ['dia','contatos','videos','comentarios']) fields('dayForm')[name].disabled = readOnly;
+  for (const name of ['dia','contatos','videos']) fields('dayForm')[name].disabled = readOnly;
   setDay(selectedDay.startsWith(month.value + '-') ? selectedDay : month.value + '-01');
   el('feedback').replaceChildren(...(feedback.length ? feedback.map(item=>node('p',item.texto)) : [node('p','Nenhum feedback neste mês.','muted')]));
   el('feedbackForm').hidden = !current.admin;
@@ -248,7 +284,7 @@ month.onchange = person.onchange = handle(loadDashboard);
 el('logout').onclick = handle(async () => {await api('logout',{});await init();});
 el('dayForm').onsubmit = handle(async () => {
   const form = fields('dayForm');
-  await api('day',{dia:form.dia.value,contatos:form.contatos.valueAsNumber,videos:form.videos.valueAsNumber,comentarios:form.comentarios.value});
+  await api('day',{dia:form.dia.value,contatos:form.contatos.valueAsNumber,videos:form.videos.valueAsNumber});
   selectedDay = form.dia.value;
   month.value = selectedDay.slice(0,7);
   await loadDashboard();
@@ -274,8 +310,3 @@ handle(init)();
 </script>
 </body>
 </html>
-
-
-
-
-
