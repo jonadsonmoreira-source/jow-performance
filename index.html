@@ -25,6 +25,13 @@
 <label>E-mail<input type="email" name="login" autocomplete="username" required></label>
 <label>Senha<input type="password" name="senha" autocomplete="current-password" required></label><button id="authAction">Entrar</button></form>
 </section>
+<section id="activate" class="panel compact" hidden>
+<h1>Defina sua senha</h1><p>Use pelo menos 12 caracteres para proteger seu acesso.</p>
+<form id="activateForm">
+<label>Nova senha<input name="senha" type="password" autocomplete="new-password" minlength="12" required></label>
+<label>Confirme sua senha<input name="confirmacao" type="password" autocomplete="new-password" minlength="12" required></label>
+<button>Salvar senha e entrar</button>
+</form></section>
 <section id="app" hidden>
 <div class="title"><div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
 <section id="admin" hidden>
@@ -62,7 +69,8 @@
 </section>
 </main>
 <script type="module">
-import { api } from './api.mjs';
+import { api, firstAccess } from './api.mjs';
+let needsPassword = firstAccess;
 const el = id => document.getElementById(id);
 const money = cents => (cents / 100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const month = el('month');
@@ -254,6 +262,14 @@ async function loadTeam() {
   showHistory('adminHistory',team.history);
 }
 async function init() {
+  if (needsPassword) {
+    await api('access');
+    el('activate').hidden = false;
+    el('auth').hidden = true;
+    el('app').hidden = true;
+    return;
+  }
+  el('activate').hidden = true;
   const {me, setup} = await api('me');
   current = me;
   el('detail').hidden = true;
@@ -305,6 +321,20 @@ el('closeForm').onsubmit = handle(async () => {
   await loadTeam();
   await loadDashboard();
   status('Fechamento aprovado.');
+});
+el('activateForm').onsubmit = handle(async () => {
+  const form = fields('activateForm');
+  if (form.senha.value !== form.confirmacao.value) throw new Error('As senhas não coincidem.');
+  const button = el('activateForm').querySelector('button');
+  button.disabled = true;
+  try {
+    await api('password', {senha:form.senha.value});
+    needsPassword = false;
+    el('activateForm').reset();
+    history.replaceState(null, '', location.pathname + location.search);
+    await init();
+    status('Senha definida.');
+  } finally { button.disabled = false; }
 });
 handle(init)();
 </script>
