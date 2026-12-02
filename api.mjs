@@ -1,5 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
 
+const entryType = new URLSearchParams(window.location.hash.slice(1)).get('type');
+export const firstAccess = entryType === 'invite' || entryType === 'recovery';
 const client = createClient('https://dybmkmohknbryzmnglwf.supabase.co','sb_publishable_2OQzoDMfcqUhqrt9OFiKTQ_dKFxptZw');
 const result = async operation => {
   const {data,error} = await operation;
@@ -22,6 +24,12 @@ export async function api(path, body) {
   const {session} = await result(client.auth.getSession());
   if (!session && route === 'me') return {me:null,setup:false};
   if (!session) throw new Error('Entre para continuar.');
+  if (route === 'access') return { signedIn: true };
+  if (route === 'password') {
+    if (typeof body.senha !== 'string' || body.senha.length < 12) throw new Error('Use uma senha com pelo menos 12 caracteres.');
+    await result(client.auth.updateUser({password:body.senha}));
+    return {};
+  }
   const user = session.user;
   const admin = user.app_metadata?.jow_role === 'admin';
   if (route === 'me') {
