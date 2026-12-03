@@ -13,6 +13,54 @@
 .unit-welcome[data-unit="floripa"]{--unit-color:#f2bd77}
 .unit-welcome h2{font-size:clamp(1.4rem,4vw,2.1rem);margin-bottom:8px}
 .unit-welcome p{margin:0}
+/* Identidade visual inspirada no painel executivo da Operação Moisés. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0d10;
+  --panel: #14181e;
+  --line: #303741;
+  --text: #f3f6fa;
+  --muted: #b2bdcb;
+  --blue: #8bb8ff;
+  --gold: #efcc7a;
+  font: 15px Inter, system-ui, sans-serif;
+}
+body { min-height: 100vh; background: var(--bg); }
+.demo-banner { margin: 0; padding: 9px 16px; text-align: center; background: #14181e; color: var(--muted); font-size: .8rem; font-weight: 700; }
+header { background: #101318; }
+.shell { width: min(1160px,calc(100% - 32px)); }
+.bar { height: 64px; }
+.logo span { color: var(--blue); }
+main { padding-top: 24px; }
+.title { margin-bottom: 17px; }
+.title h1 { font-size: clamp(2rem,5vw,3.25rem); }
+.panel { border-radius: 22px; padding: clamp(16px,2.6vw,24px); box-shadow: 0 12px 36px #0003; }
+.unit-welcome[data-unit] {
+  padding: clamp(24px,5vw,38px);
+  border: 1px solid #344258;
+  border-inline-start: 3px solid var(--blue);
+  color: white;
+  background: linear-gradient(125deg,#192536,#14181e 75%);
+  box-shadow: 0 20px 50px #0004;
+}
+.unit-welcome .muted { color: var(--muted); }
+.metric strong { color: var(--text); font-size: clamp(1.75rem,3vw,2.35rem); }
+.metric small:first-child, th { color: var(--muted); text-transform: uppercase; font-size: .73rem; font-weight: 800; letter-spacing: .05em; }
+input, select, textarea { background: #101318; border-color: #465160; }
+button { border-radius: 999px; color: #101820; }
+button.secondary, .day { background: #1d2530; color: var(--text); }
+.day { border-radius: 10px; }
+.day.saved { background: #1a2b42; border-color: #547ba9; color: var(--blue); font-weight: 800; }
+.day[aria-current=true] { outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.notice { color: #ffc292; }
+.breakdown summary { color: var(--blue); }
+.goal-achieved { color: var(--gold); font-weight: 800; }
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .metric { padding: 13px; }
+  .calendar { gap: 4px; }
+}
 </style>
 </head>
 <body>
@@ -207,7 +255,7 @@ function showVideoWeeks(days, firstWeekOffset, monthLength) {
     const row = node('tr');
     const period = start === end ? String(start) : start + ' a ' + end;
     const goal = total >= 3 ? '3 vídeos atingidos' : total === 2 ? '2 vídeos atingidos' : 'Em acompanhamento';
-    row.append(node('td',period),node('td',recorded ? total : '—'),node('td',recorded ? goal : 'Sem lançamentos'));
+    row.append(node('td',period),node('td',recorded ? total : '—'),node('td',recorded ? goal : 'Sem lançamentos',recorded && total >= 2 ? 'goal-achieved' : undefined));
     rows.push(row);
     start = end + 1;
   }
