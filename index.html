@@ -287,12 +287,12 @@ async function loadDashboard() {
   unitWelcome.dataset.unit = unit.id;
   el('unitName').textContent = unit.nome;
   const sum = key => days.reduce((total,row) => total + row[key],0);
-  const contacts = closed?.contatos ?? sum('contatos');
+  const contacts = closed?.contatos ?? (sum('contatos') + (model.saldo?.contatos ?? 0));
   const videos = closed?.videos ?? sum('videos');
   const bonusTotal = closed ? closed.bonus_contatos + closed.bonus_videos + closed.bonus_comentarios : null;
   el('subtitle').textContent = unit.nome + (closed ? ' · Fechamento aprovado' : ' · Acompanhamento do mês');
   el('metrics').replaceChildren(
-    metric('Contatos', closed || days.length ? contacts : '—', 'Metas de ' + unit.meta_inicial + ' e ' + unit.meta_maxima,{max:unit.meta_maxima,value:contacts}),
+    metric('Contatos', closed || days.length || model.saldo ? contacts : '—', 'Metas de ' + unit.meta_inicial + ' e ' + unit.meta_maxima + (model.saldo ? ' · Saldo inicial: ' + model.saldo.contatos + ' contatos' : ''),{max:unit.meta_maxima,value:contacts}),
     metric('Vídeos', closed || days.length ? videos : '—', closed ? money(closed.bonus_videos) + ' em bonificação' : 'Metas semanais de 2 e 3 vídeos'),
     metric('Comentários', closed ? (closed.comentarios_em_dia ? 'Em dia' : 'Pendentes') : 'Aguardando conferência',closed ? money(closed.bonus_comentarios) + ' em bonificação' : 'A gestão confere os comentários pela Meta'),
     metric(closed ? 'Bonificação aprovada' : 'Estimativa de contatos',closed ? money(bonusTotal) : bonus === null ? '—' : money(bonus),closed ? 'Ajuda de imagem separada · ' + money(closed.ajuda_imagem) : bonus === null && days.length ? 'Faixa intermediária em validação' : 'Valor parcial sujeito ao fechamento')
@@ -322,7 +322,7 @@ async function loadDashboard() {
   setDay(selectedDay.startsWith(month.value + '-') ? selectedDay : month.value + '-01');
   el('feedback').replaceChildren(...(feedback.length ? feedback.map(item=>node('p',item.texto)) : [node('p','Nenhum feedback neste mês.','muted')]));
   el('feedbackForm').hidden = !current.admin;
-  el('close').hidden = !current.admin || Boolean(closed) || !days.length;
+  el('close').hidden = !current.admin || Boolean(closed) || (!days.length && !model.saldo);
   el('closeForm').reset();
   const closeContacts = fields('closeForm').contatos;
   closeContacts.value = bonus === null ? '' : (bonus / 100).toFixed(2);
