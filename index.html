@@ -13,6 +13,7 @@
 .unit-welcome[data-unit="floripa"]{--unit-color:#f2bd77}
 .unit-welcome h2{font-size:clamp(1.4rem,4vw,2.1rem);margin-bottom:8px}
 .unit-welcome p{margin:0}
+.breakdown .subtotal { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -116,7 +117,7 @@ function showHistory(target, rows) {
   if (!rows.length) {region.append(node('p','Nenhum fechamento aprovado.','muted'));return;}
   const table = node('table');
   const head = table.createTHead().insertRow();
-  for (const label of ['Colaboradora','Mês','Bonificação','Ajuda de imagem','Total adicional','Detalhamento']) {
+  for (const label of ['Colaboradora','Mês','Subtotal das bonificações','Ajuda de imagem','Total de adicionais','Detalhamento']) {
     const th = node('th',label);
     th.scope = 'col';
     head.append(th);
@@ -136,14 +137,14 @@ function showHistory(target, rows) {
       [row.contatos + ' contatos', row.bonus_contatos],
       [row.videos + ' vídeos', row.bonus_videos],
       [row.comentarios_em_dia ? 'Comentários em dia' : 'Comentários pendentes', row.bonus_comentarios],
-      ['Bonificação', bonus],
+      ['Subtotal das bonificações (contatos + vídeos + comentários)', bonus, 'subtotal'],
       ['Ajuda de imagem', row.ajuda_imagem],
-      ['Total adicional', bonus + row.ajuda_imagem, 'total']
+      ['Total de adicionais (bonificações + ajuda de imagem)', bonus + row.ajuda_imagem, 'total']
     ];
     for (const [label, value, style] of itens) {
       breakdown.append(node('dt', label, style), node('dd', money(value), style));
     }
-    detail.append(summary, breakdown);
+    detail.append(summary, breakdown, node('small', 'O total de adicionais não inclui o salário-base.'));
     if (current.admin) {
       const copy = node('button', 'Copiar resumo', 'secondary');
       copy.type = 'button';
