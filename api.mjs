@@ -24,14 +24,6 @@ export async function api(path, body) {
   const {session} = await result(client.auth.getSession());
   if (!session && route === 'me') return {me:null,setup:false};
   if (!session) throw new Error('Entre para continuar.');
-  if (route === 'drive-transfer') {
-    const response=await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos',{
-      method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/octet-stream','X-Drive-Session':body.ticket,'X-Drive-Range':body.range},body:body.chunk
-    });
-    const data=await response.json();
-    if(!response.ok) throw new Error(data.error||'Não foi possível transferir o vídeo.');
-    return data;
-  }
   if (route === 'drive') {
     const response = await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos', {
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)
@@ -82,10 +74,9 @@ export async function api(path, body) {
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
-    const saldo = await result(client.from('saldos_iniciais_contatos').select('contatos,justificativa').eq('colaboradora',account.id).eq('mes',first).maybeSingle());
-    const total = days.reduce((sum,row)=>sum+row.contatos,0) + (saldo?.contatos ?? 0);
-    const bonus = closed?.bonus_contatos ?? (total>=unit.meta_maxima ? 75000 : total===unit.meta_inicial ? 50000 : total>unit.meta_inicial || (!days.length && !saldo) ? null : 0);
-    return {unit,days,history:rows,closed,bonus,feedback:entries,files,saldo};
+    const total = days.reduce((sum,row)=>sum+row.contatos,0);
+    const bonus = closed?.bonus_contatos ?? (total>=unit.meta_maxima ? 75000 : total===unit.meta_inicial ? 50000 : total>unit.meta_inicial || !days.length ? null : 0);
+    return {unit,days,history:rows,closed,bonus,feedback:entries,files};
   }
   if (route === 'day') {
     const account = await result(profile(user));
