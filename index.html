@@ -429,15 +429,16 @@ el('uploadForm').onsubmit = async event => {
     message.textContent='Preparando envio…';
     if(!pendingUpload.session) pendingUpload.session=await api('drive',{action:'start',dia,name:file.name,size:file.size,mime,colaboradora:person.value});
     await uploadChunks(file,pendingUpload.session,bytes=>{
-      progress.value=Math.min(100,Math.round(bytes/file.size*100));
+      progress.value=Math.min(99,Math.round(bytes/file.size*100));
       message.textContent='Enviando '+file.name+' — '+progress.value+'%';
-    });
+    }, (_url,chunk,range)=>api('drive-transfer',{ticket:pendingUpload.session.ticket,chunk,range}));
     message.textContent='Arquivo enviado. Confirmando no painel…';
     await api('drive',{action:'complete',fileId:pendingUpload.session.fileId,colaboradora:person.value});
     pendingUpload=null;
     form.arquivo.value='';
     month.value=dia.slice(0,7);
     await loadDashboard();
+    progress.value=100;
     message.textContent='Vídeo salvo no Drive e registrado no painel.';
     el('uploadButton').textContent='Enviar vídeo';
   } catch(error) {
