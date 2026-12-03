@@ -24,6 +24,14 @@ export async function api(path, body) {
   const {session} = await result(client.auth.getSession());
   if (!session && route === 'me') return {me:null,setup:false};
   if (!session) throw new Error('Entre para continuar.');
+  if (route === 'drive-transfer') {
+    const response=await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos',{
+      method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/octet-stream','X-Drive-Session':body.ticket,'X-Drive-Range':body.range},body:body.chunk
+    });
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||'Não foi possível transferir o vídeo.');
+    return data;
+  }
   if (route === 'drive') {
     const response = await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos', {
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)
