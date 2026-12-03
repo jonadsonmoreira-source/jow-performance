@@ -14,6 +14,18 @@
 .unit-welcome h2{font-size:clamp(1.4rem,4vw,2.1rem);margin-bottom:8px}
 .unit-welcome p{margin:0}
 .breakdown .subtotal { font-weight: 700; }
+.history-label { display: none; }
+.history-table .breakdown dl { grid-template-columns: minmax(0,1fr) max-content; gap: 8px 12px; }
+.history-table .breakdown dt { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .history-table, .history-table tbody { display: block; width: 100%; min-width: 0; }
+  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .history-table tr { display: block; padding: 10px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+  .history-table td { display: flex; justify-content: space-between; gap: 10px; white-space: normal; padding: 7px 0; }
+  .history-table td > span:last-child { text-align: right; overflow-wrap: anywhere; }
+  .history-label { display: inline; color: var(--muted); }
+  .history-table td:last-child { display: block; border: 0; }
+}
 </style>
 </head>
 <body>
@@ -115,9 +127,10 @@ function showHistory(target, rows) {
   const region = el(target);
   region.replaceChildren();
   if (!rows.length) {region.append(node('p','Nenhum fechamento aprovado.','muted'));return;}
-  const table = node('table');
+  const table = node('table', undefined, 'history-table');
+  const labels = ['Colaboradora','Mês','Bônus do mês','Ajuda de imagem','Total além do salário','Detalhes'];
   const head = table.createTHead().insertRow();
-  for (const label of ['Colaboradora','Mês','Bônus do mês','Ajuda de imagem','Total além do salário-base','Detalhamento']) {
+  for (const label of labels) {
     const th = node('th',label);
     th.scope = 'col';
     head.append(th);
@@ -127,7 +140,8 @@ function showHistory(target, rows) {
     const bonus = row.bonus_contatos + row.bonus_videos + row.bonus_comentarios;
     const cells = body.insertRow();
     for (const value of [row.colaboradora,row.mes,money(bonus),money(row.ajuda_imagem),money(bonus+row.ajuda_imagem)]) {
-      cells.insertCell().textContent = value;
+      const cell = cells.insertCell();
+      cell.append(node('span', labels[cell.cellIndex], 'history-label'), node('span', value));
     }
     const detail = node('details', undefined, 'breakdown');
     const summary = node('summary', 'Ver detalhes');
@@ -138,7 +152,7 @@ function showHistory(target, rows) {
       [row.videos + ' vídeos', row.bonus_videos],
       [row.comentarios_em_dia ? 'Comentários em dia' : 'Comentários pendentes', row.bonus_comentarios],
       ['Ajuda de imagem', row.ajuda_imagem],
-      ['Total além do salário-base', bonus + row.ajuda_imagem, 'total']
+      ['Total além do salário', bonus + row.ajuda_imagem, 'total']
     ];
     for (const [label, value, style] of itens) {
       breakdown.append(node('dt', label, style), node('dd', money(value), style));
