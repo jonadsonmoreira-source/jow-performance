@@ -117,7 +117,7 @@ function showHistory(target, rows) {
   if (!rows.length) {region.append(node('p','Nenhum fechamento aprovado.','muted'));return;}
   const table = node('table');
   const head = table.createTHead().insertRow();
-  for (const label of ['Colaboradora','Mês','Subtotal das bonificações','Ajuda de imagem','Total de adicionais','Detalhamento']) {
+  for (const label of ['Colaboradora','Mês','Bônus do mês','Ajuda de imagem','Total além do salário-base','Detalhamento']) {
     const th = node('th',label);
     th.scope = 'col';
     head.append(th);
@@ -137,14 +137,13 @@ function showHistory(target, rows) {
       [row.contatos + ' contatos', row.bonus_contatos],
       [row.videos + ' vídeos', row.bonus_videos],
       [row.comentarios_em_dia ? 'Comentários em dia' : 'Comentários pendentes', row.bonus_comentarios],
-      ['Subtotal das bonificações (contatos + vídeos + comentários)', bonus, 'subtotal'],
       ['Ajuda de imagem', row.ajuda_imagem],
-      ['Total de adicionais (bonificações + ajuda de imagem)', bonus + row.ajuda_imagem, 'total']
+      ['Total além do salário-base', bonus + row.ajuda_imagem, 'total']
     ];
     for (const [label, value, style] of itens) {
       breakdown.append(node('dt', label, style), node('dd', money(value), style));
     }
-    detail.append(summary, breakdown, node('small', 'O total de adicionais não inclui o salário-base.'));
+    detail.append(summary, breakdown);
     if (current.admin) {
       const copy = node('button', 'Copiar resumo', 'secondary');
       copy.type = 'button';
