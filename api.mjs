@@ -25,6 +25,15 @@ export async function api(path, body) {
   if (!session && route === 'me') return {me:null,setup:false};
   if (!session) throw new Error('Entre para continuar.');
   if (route === 'remove-video') return result(client.rpc('ocultar_video',{p_id:body.id}));
+  if (route === 'drive-chunk') {
+    const response = await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos', {
+      method:'POST',headers:{Authorization:'Bearer '+session.access_token,'x-drive-session':body.ticket,'x-drive-range':body.range},
+      body:body.chunk
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Não foi possível enviar este trecho.');
+    return data;
+  }
   if (route === 'drive') {
     const response = await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos', {
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)
