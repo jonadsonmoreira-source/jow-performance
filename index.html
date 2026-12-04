@@ -115,6 +115,11 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
   .history-label { display: inline; color: var(--muted); }
   .history-table td:last-child { display: block; border: 0; }
 }
+.day-save-status { grid-column: 1 / -1; margin: 0; font-size: .9rem; font-weight: 650; color: #28644d; }
+.day-save-status[data-error="true"] { color: var(--notice, #953a14); }
+.contact-days { max-height: 25rem; }
+.contact-days th { position: sticky; top: 0; }
+.contact-days td:last-child { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -153,7 +158,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 <section id="entry" class="panel" hidden>
 <h2 id="entryTitle">Lançamento diário</h2>
 <p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
-<form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button></form>
+<form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button><p id="daySaveStatus" class="day-save-status" role="status"></p></form>
 </section>
 </div>
 <section class="panel" aria-labelledby="driveTitle">
@@ -172,6 +177,13 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 <section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
 <section class="panel"><h2>Feedback do mês</h2><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
 </div>
+<section class="panel" aria-labelledby="dailyContactsTitle">
+<h2 id="dailyContactsTitle">Contatos por dia</h2>
+<p class="muted">O traço indica um dia sem lançamento. O zero indica um total registrado.</p>
+<div class="table contact-days" role="region" aria-labelledby="dailyContactsTitle" tabindex="0">
+<table><thead><tr><th scope="col">Dia</th><th scope="col">Contatos orgânicos</th></tr></thead><tbody id="contactDays"></tbody></table>
+</div>
+</section>
 <section id="close" class="panel" hidden>
 <h2>Aprovar fechamento</h2>
 <p class="muted">Confira os registros e os valores. A aprovação bloqueia os lançamentos do mês.</p>
@@ -278,6 +290,7 @@ function showHistory(target, rows) {
   region.append(table);
 }
 function setDay(day) {
+  el('daySaveStatus').textContent = '';
   selectedDay = day;
   if (!uploading) fields('uploadForm').dia.value = day;
   const form = fields('dayForm');
@@ -300,6 +313,16 @@ function metric(label,value,note, progress) {
     card.append(bar);
   }
   return card;
+}
+function showContactDays(days, monthValue, monthLength) {
+  const totals = new Map(days.map(row => [row.dia, row.contatos]));
+  const rows = Array.from({length: monthLength}, (_, index) => {
+    const day = String(index + 1).padStart(2, '0');
+    const row = node('tr');
+    row.append(node('td', day + '/' + monthValue.slice(5)), node('td', totals.get(monthValue + '-' + day) ?? '—'));
+    return row;
+  });
+  el('contactDays').replaceChildren(...rows);
 }
 function showVideoWeeks(days, firstWeekOffset, monthLength) {
   const videosByDay = new Map(days.map(row => [Number(row.dia.slice(-2)), row.videos]));
@@ -364,6 +387,7 @@ async function loadDashboard() {
   for (let slot=0;slot<first;slot++) calendar.append(node('span'));
   const length = new Date(Date.UTC(year,index,0)).getUTCDate();
   showVideoWeeks(days, first, length);
+  showContactDays(days, month.value, length);
   const saved = new Set(days.map(row => row.dia));
   for (let day=1;day<=length;day++) {
     const date = month.value + '-' + String(day).padStart(2,'0');
@@ -449,13 +473,34 @@ async function init() {
 }
 month.onchange = person.onchange = handle(loadDashboard);
 el('logout').onclick = handle(async () => {pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
+fields('dayForm').dia.addEventListener('input', () => { el('daySaveStatus').textContent = ''; });
 el('dayForm').onsubmit = handle(async () => {
   const form = fields('dayForm');
-  await api('day',{dia:form.dia.value,contatos:form.contatos.valueAsNumber,videos:form.videos.valueAsNumber});
-  selectedDay = form.dia.value;
-  month.value = selectedDay.slice(0,7);
-  await loadDashboard();
-  status('Lançamento salvo.');
+  const button = el('saveDay');
+  if (button.disabled) return;
+  const message = el('daySaveStatus');
+  const dia = form.dia.value;
+  button.disabled = true;
+  message.dataset.error = 'false';
+  message.textContent = 'Salvando…';
+  try {
+    await api('day',{dia,contatos:form.contatos.valueAsNumber,videos:form.videos.valueAsNumber});
+  } catch (error) {
+    message.dataset.error = 'true';
+    message.textContent = error.message;
+    return;
+  } finally {
+    button.disabled = false;
+  }
+  selectedDay = dia;
+  month.value = dia.slice(0,7);
+  const confirmation = 'Lançamento de ' + dia.slice(8) + '/' + dia.slice(5,7) + ' salvo.';
+  try {
+    await loadDashboard();
+    if (selectedDay === dia) message.textContent = confirmation;
+  } catch {
+    message.textContent = confirmation + ' Atualize o painel para conferir a lista.';
+  }
 });
 el('feedbackForm').onsubmit = handle(async () => {
   await api('feedback',{login:person.value,mes:month.value,texto:fields('feedbackForm').texto.value});
