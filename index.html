@@ -455,6 +455,23 @@ function showDriveFiles(files) {
     if(url.origin==='https://drive.google.com') {link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';}
     link.style.color='#afc5ff';
     item.append(link,node('small',' · '+file.dia+' · '+(file.tamanho/1024/1024).toFixed(1)+' MB'));
+    if (current.admin) {
+      const remove = node('button','Remover da lista','secondary');
+      remove.type = 'button';
+      remove.style.marginInlineStart = '8px';
+      remove.addEventListener('click', handle(async () => {
+        if (!confirm('Remover este vídeo da lista do Jow? O arquivo permanece no Drive.')) return;
+        remove.disabled = true;
+        try {
+          await api('remove-video',{id:file.id});
+          item.remove();
+          if (region.contains(list) && !list.children.length) showDriveFiles([]);
+        } finally {
+          remove.disabled = false;
+        }
+      }));
+      item.append(remove);
+    }
     list.append(item);
   }
   region.append(list);
