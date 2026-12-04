@@ -24,6 +24,7 @@ export async function api(path, body) {
   const {session} = await result(client.auth.getSession());
   if (!session && route === 'me') return {me:null,setup:false};
   if (!session) throw new Error('Entre para continuar.');
+  if (route === 'remove-video') return result(client.rpc('ocultar_video',{p_id:body.id}));
   if (route === 'drive') {
     const response = await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos', {
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)
