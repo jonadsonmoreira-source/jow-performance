@@ -123,6 +123,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 .goal-detail { display: block; margin-top: 8px; }
 .metric.gain { background: #fff8e7; border-color: #e7cc91; border-top-color: #a97011; }
 .metric.gain strong { color: #754707; }
+.contact-stage { display: block; margin-bottom: 6px; color: #28644d; font-size: .8rem; font-weight: 750; }
 </style>
 </head>
 <body>
@@ -386,17 +387,16 @@ async function loadDashboard() {
   const firstGoal = contacts < unit.meta_inicial;
   const target = firstGoal ? unit.meta_inicial : unit.meta_maxima;
   const remaining = Math.max(0, target - contacts);
-  const progress = Math.min(100, Math.floor(contacts * 100 / target));
   const nextStep = remaining === 1 ? 'Falta 1 contato' : 'Faltam ' + remaining + ' contatos';
-  let contactMessage = progress + '% da meta · ' + nextStep;
-  if (contacts === 0) contactMessage = 'Registre o primeiro contato para começar';
-  else if (!firstGoal) contactMessage = remaining ?
-    'Primeira meta atingida! ' + nextStep + ' para a máxima' : 'Meta máxima atingida!';
+  const contactStage = remaining === 0 ? 'Meta máxima batida' : !firstGoal ? 'Primeira meta batida' :
+    contacts >= target * 0.8 ? 'Perto da primeira meta' : 'Rumo à primeira meta';
+  const contactMessage = remaining === 0 ? 'Objetivo de ' + target + ' contatos alcançado' :
+    firstGoal ? nextStep : nextStep + ' para a meta máxima';
   const contactCard = closed
     ? metric('Contatos', contacts, money(closed.bonus_contatos) + ' em bônus')
-    : metric('Contatos', contacts + ' de ' + target,
-      contactMessage,
-      {max:target,value:Math.min(contacts,target)});
+    : metric('Contatos', remaining ? contacts + ' de ' + target : contacts,
+      contactMessage, {max:target,value:Math.min(contacts,target)});
+  if (!closed) contactCard.prepend(node('span', contactStage, 'contact-stage'));
   const gainCard = closed
     ? metric('Total além do salário', money(bonusTotal + closed.ajuda_imagem), 'Bônus aprovado: ' + money(bonusTotal))
     : metric('Bônus da meta de contatos', money(firstGoal ? 50000 : 75000),
