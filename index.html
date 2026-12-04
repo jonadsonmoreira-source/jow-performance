@@ -327,7 +327,7 @@ function showContactDays(days, monthValue, monthLength) {
   });
   el('contactDays').replaceChildren(...rows);
 }
-function showVideoWeeks(days, firstWeekOffset, monthLength) {
+function showVideoWeeks(days, firstWeekOffset, monthLength, currentDay) {
   const videosByDay = new Map(days.map(row => [Number(row.dia.slice(-2)), row.videos]));
   const rows = [];
   for (let start = 1; start <= monthLength;) {
@@ -340,8 +340,14 @@ function showVideoWeeks(days, firstWeekOffset, monthLength) {
     }
     const row = node('tr');
     const period = start === end ? String(start) : start + ' a ' + end;
-    const goal = total >= 3 ? '3 vídeos atingidos' : total === 2 ? '2 vídeos atingidos' : 'Em acompanhamento';
-    row.append(node('td',period),node('td',recorded ? total : '—'),node('td',recorded ? goal : 'Sem lançamentos'));
+    let goal = recorded ? 'Em acompanhamento' : 'Sem lançamentos';
+    if (total >= 3) goal = 'Meta de 3 vídeos atingida!';
+    else if (total === 2) goal = 'Meta de 2 vídeos atingida!';
+    if (currentDay >= start && currentDay <= end && total < 3) {
+      goal = ['Registre o primeiro vídeo da semana', 'Falta 1 vídeo para a primeira meta',
+        'Primeira meta atingida! Mais 1 vídeo para chegar à próxima'][total];
+    }
+    row.append(node('td',period),node('td',recorded ? total : '—'),node('td',goal));
     rows.push(row);
     start = end + 1;
   }
@@ -380,10 +386,16 @@ async function loadDashboard() {
   const firstGoal = contacts < unit.meta_inicial;
   const target = firstGoal ? unit.meta_inicial : unit.meta_maxima;
   const remaining = Math.max(0, target - contacts);
+  const progress = Math.min(100, Math.floor(contacts * 100 / target));
+  const nextStep = remaining === 1 ? 'Falta 1 contato' : 'Faltam ' + remaining + ' contatos';
+  let contactMessage = progress + '% da meta · ' + nextStep;
+  if (contacts === 0) contactMessage = 'Registre o primeiro contato para começar';
+  else if (!firstGoal) contactMessage = remaining ?
+    'Primeira meta atingida! ' + nextStep + ' para a máxima' : 'Meta máxima atingida!';
   const contactCard = closed
     ? metric('Contatos', contacts, money(closed.bonus_contatos) + ' em bônus')
     : metric('Contatos', contacts + ' de ' + target,
-      remaining === 0 ? 'Meta máxima atingida' : remaining === 1 ? 'Falta 1 contato' : 'Faltam ' + remaining + ' contatos',
+      contactMessage,
       {max:target,value:Math.min(contacts,target)});
   const gainCard = closed
     ? metric('Total além do salário', money(bonusTotal + closed.ajuda_imagem), 'Bônus aprovado: ' + money(bonusTotal))
@@ -403,7 +415,8 @@ async function loadDashboard() {
   const first = (new Date(Date.UTC(year,index-1,1)).getUTCDay()+6)%7;
   for (let slot=0;slot<first;slot++) calendar.append(node('span'));
   const length = new Date(Date.UTC(year,index,0)).getUTCDate();
-  showVideoWeeks(days, first, length);
+  const currentDay = !closed && month.value === today.slice(0,7) ? Number(today.slice(8)) : 0;
+  showVideoWeeks(days, first, length, currentDay);
   showContactDays(days, month.value, length);
   const saved = new Set(days.map(row => row.dia));
   for (let day=1;day<=length;day++) {
