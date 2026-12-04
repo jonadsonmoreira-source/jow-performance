@@ -580,10 +580,11 @@ el('uploadForm').onsubmit = async event => {
     progress.hidden=false;
     message.textContent='Preparando envio…';
     if(!pendingUpload.session) pendingUpload.session=await api('drive',{action:'start',dia,name:file.name,size:file.size,mime,colaboradora:person.value});
-    await uploadChunks(file,pendingUpload.session,bytes=>{
+    const uploadSession = pendingUpload.session;
+    await uploadChunks(file,uploadSession,bytes=>{
       progress.value=Math.min(100,Math.round(bytes/file.size*100));
       message.textContent='Enviando '+file.name+' — '+progress.value+'%';
-    });
+    }, (_url,chunk,range) => api('drive-chunk',{ticket:uploadSession.ticket,chunk,range}));
     message.textContent='Arquivo enviado. Confirmando no painel…';
     await api('drive',{action:'complete',fileId:pendingUpload.session.fileId,colaboradora:person.value});
     pendingUpload=null;
