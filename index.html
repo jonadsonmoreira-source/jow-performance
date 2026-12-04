@@ -380,23 +380,17 @@ async function loadDashboard() {
   const firstGoal = contacts < unit.meta_inicial;
   const target = firstGoal ? unit.meta_inicial : unit.meta_maxima;
   const remaining = Math.max(0, target - contacts);
-  const reward = money(firstGoal ? 50000 : 75000);
-  const goalLabel = firstGoal ? 'primeira meta' : 'meta máxima';
-  const goalMessage = remaining === 0 ? 'Meta máxima atingida' :
-    remaining === 1 ? (closed ? 'Faltou' : 'Falta') + ' 1 contato para a ' + goalLabel :
-    (closed ? 'Faltaram ' : 'Faltam ') + remaining + ' contatos para a ' + goalLabel;
-  const contactCard = metric('Contatos', contacts, goalMessage, {max:target,value:Math.min(contacts,target)});
-  contactCard.append(node('small', 'Meta de ' + target + ' contatos · bônus de ' + reward, 'goal-detail'));
+  const contactCard = closed
+    ? metric('Contatos', contacts, money(closed.bonus_contatos) + ' em bônus')
+    : metric('Contatos', contacts + ' de ' + target,
+      remaining === 0 ? 'Meta máxima atingida' : remaining === 1 ? 'Falta 1 contato' : 'Faltam ' + remaining + ' contatos',
+      {max:target,value:Math.min(contacts,target)});
   const gainCard = closed
-    ? metric('Total além do salário', money(bonusTotal + closed.ajuda_imagem),
-      money(bonusTotal) + ' em bônus aprovado + ' + money(closed.ajuda_imagem) + ' de ajuda de imagem')
-    : metric(remaining ? 'Bônus da próxima meta de contatos' : 'Bônus da meta máxima de contatos',
-      reward, remaining ? goalMessage : 'Meta atingida · aguarda fechamento');
+    ? metric('Total além do salário', money(bonusTotal + closed.ajuda_imagem), 'Bônus aprovado: ' + money(bonusTotal))
+    : metric('Bônus da meta de contatos', money(firstGoal ? 50000 : 75000),
+      remaining ? 'Ao chegar a ' + target + ' contatos' : 'Aguardando fechamento');
   gainCard.classList.add('gain');
-  if (!closed && !firstGoal && remaining) {
-    gainCard.append(node('small', bonus === null ? 'Faixa intermediária em validação no fechamento' :
-      'Primeira meta atingida · ' + money(bonus) + ' estimados', 'goal-detail'));
-  }
+  if (closed) gainCard.append(node('small', 'Ajuda de imagem: ' + money(closed.ajuda_imagem), 'goal-detail'));
   el('metrics').replaceChildren(
     contactCard,
     metric('Vídeos', closed || days.length ? videos : '—', closed ? money(closed.bonus_videos) + ' em bonificação' : 'Metas semanais de 2 e 3 vídeos'),
