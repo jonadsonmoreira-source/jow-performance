@@ -120,6 +120,9 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 .contact-days { max-height: 25rem; }
 .contact-days th { position: sticky; top: 0; }
 .contact-days td:last-child { font-variant-numeric: tabular-nums; }
+.goal-detail { display: block; margin-top: 8px; }
+.metric.gain { background: #fff8e7; border-color: #e7cc91; border-top-color: #a97011; }
+.metric.gain strong { color: #754707; }
 </style>
 </head>
 <body>
@@ -374,11 +377,31 @@ async function loadDashboard() {
   const videos = closed?.videos ?? sum('videos');
   const bonusTotal = closed ? closed.bonus_contatos + closed.bonus_videos + closed.bonus_comentarios : null;
   el('subtitle').textContent = unit.nome + (closed ? ' · Fechamento aprovado' : ' · Acompanhamento do mês');
+  const firstGoal = contacts < unit.meta_inicial;
+  const target = firstGoal ? unit.meta_inicial : unit.meta_maxima;
+  const remaining = Math.max(0, target - contacts);
+  const reward = money(firstGoal ? 50000 : 75000);
+  const goalLabel = firstGoal ? 'primeira meta' : 'meta máxima';
+  const goalMessage = remaining === 0 ? 'Meta máxima atingida' :
+    remaining === 1 ? (closed ? 'Faltou' : 'Falta') + ' 1 contato para a ' + goalLabel :
+    (closed ? 'Faltaram ' : 'Faltam ') + remaining + ' contatos para a ' + goalLabel;
+  const contactCard = metric('Contatos', contacts, goalMessage, {max:target,value:Math.min(contacts,target)});
+  contactCard.append(node('small', 'Meta de ' + target + ' contatos · bônus de ' + reward, 'goal-detail'));
+  const gainCard = closed
+    ? metric('Total além do salário', money(bonusTotal + closed.ajuda_imagem),
+      money(bonusTotal) + ' em bônus aprovado + ' + money(closed.ajuda_imagem) + ' de ajuda de imagem')
+    : metric(remaining ? 'Bônus da próxima meta de contatos' : 'Bônus da meta máxima de contatos',
+      reward, remaining ? goalMessage : 'Meta atingida · aguarda fechamento');
+  gainCard.classList.add('gain');
+  if (!closed && !firstGoal && remaining) {
+    gainCard.append(node('small', bonus === null ? 'Faixa intermediária em validação no fechamento' :
+      'Primeira meta atingida · ' + money(bonus) + ' estimados', 'goal-detail'));
+  }
   el('metrics').replaceChildren(
-    metric('Contatos', closed || days.length ? contacts : '—', 'Metas de ' + unit.meta_inicial + ' e ' + unit.meta_maxima,{max:unit.meta_maxima,value:contacts}),
+    contactCard,
     metric('Vídeos', closed || days.length ? videos : '—', closed ? money(closed.bonus_videos) + ' em bonificação' : 'Metas semanais de 2 e 3 vídeos'),
     metric('Comentários', closed ? (closed.comentarios_em_dia ? 'Em dia' : 'Pendentes') : 'Aguardando conferência',closed ? money(closed.bonus_comentarios) + ' em bonificação' : 'A gestão confere os comentários pela Meta'),
-    metric(closed ? 'Bonificação aprovada' : 'Estimativa de contatos',closed ? money(bonusTotal) : bonus === null ? '—' : money(bonus),closed ? 'Ajuda de imagem separada · ' + money(closed.ajuda_imagem) : bonus === null && days.length ? 'Faixa intermediária em validação' : 'Valor parcial sujeito ao fechamento')
+    gainCard
   );
   const calendar = el('calendar');
   calendar.replaceChildren(...['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(label => node('small',label)));
