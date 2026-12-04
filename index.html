@@ -5,19 +5,108 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jow Performance</title>
 <style>
-:root{color-scheme:dark;--bg:#101010;--panel:#1b1b1b;--line:#383838;--text:#f5f5f5;--muted:#bababa;--blue:#7197f7;font:16px system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}[hidden]{display:none!important}header{border-bottom:1px solid var(--line)}.shell{width:min(1080px,100% - 36px);margin:auto}.bar{height:70px;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:800;letter-spacing:-.04em;font-size:1.25rem}.logo span{color:var(--blue)}main{padding:34px 0 64px}h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1;margin:0 0 12px;letter-spacing:-.055em}h2{font-size:1.2rem;margin:0 0 14px}p{line-height:1.55}.muted,small{color:var(--muted)}.title{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin:16px 0}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px;margin-bottom:14px}.metric{margin:0}.metric strong{display:block;font-size:1.8rem;margin:8px 0}.accent{border-color:#526bb0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px;align-items:end}label{display:grid;gap:6px;font-size:.9rem}input,select,button,textarea{font:inherit;border-radius:8px;padding:9px 12px;min-height:42px}input,select,textarea{background:#121212;border:1px solid #575757;color:var(--text);width:100%}button{border:1px solid transparent;background:var(--blue);color:#101010;font-weight:700;cursor:pointer}button.secondary,.day{background:#242424;border-color:var(--line);color:var(--text)}button:disabled{opacity:.5;cursor:default}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.calendar small{text-align:center}.day{padding:4px;font-size:.9rem;min-width:0}.day.saved{border-color:var(--blue);color:#afc5ff}.day[aria-current=true]{outline:2px solid var(--blue)}.table{overflow-x:auto}table{width:100%;border-collapse:collapse}.breakdown summary{cursor:pointer;color:#afc5ff;font-weight:650}.breakdown dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;white-space:normal}.breakdown dd{margin:0;text-align:right}.breakdown .total{font-weight:750}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.compact{max-width:450px;margin:24px auto}.compact label{margin:12px 0}.notice{color:#ffc292}.actions{margin-top:12px}progress{width:100%;accent-color:var(--blue)}
-.unit-welcome{padding:clamp(20px,4vw,36px);border-inline-start:4px solid var(--unit-color,var(--blue));background:linear-gradient(105deg,color-mix(in srgb,var(--unit-color,var(--blue)) 12%,var(--panel)),var(--panel))}
-.unit-welcome[data-unit="matriz"]{--unit-color:#8daaff}
-.unit-welcome[data-unit="joinville"]{--unit-color:#71d8c3}
-.unit-welcome[data-unit="floripa"]{--unit-color:#f2bd77}
-.unit-welcome h2{font-size:clamp(1.4rem,4vw,2.1rem);margin-bottom:8px}
-.unit-welcome p{margin:0}
-.breakdown .subtotal { font-weight: 700; }
+:root {
+  color-scheme: light;
+  --bg: #f2f5fa;
+  --panel: #fff;
+  --line: #dce4ef;
+  --text: #162640;
+  --muted: #52637b;
+  --blue: #254fb9;
+  font: 16px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--text); background: var(--bg); }
+header { background: #122342; color: #fff; }
+.shell { width: min(1160px, 100% - 36px); margin-inline: auto; }
+.bar { min-height: 64px; display: flex; justify-content: space-between; align-items: center; }
+.logo { font-size: 1.2rem; font-weight: 800; letter-spacing: -.035em; }
+.logo span { color: #a5c2ff; }
+main { padding-block: 22px 60px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.045em; }
+h2 { font-size: 1.14rem; line-height: 1.25; letter-spacing: -.02em; }
+h3 { font-size: .98rem; margin-block: 16px 8px; }
+p { margin-block: 8px 14px; }
+p:empty { display: none; }
+.muted, small { color: var(--muted); }
+.title, .panel {
+  min-width: 0;
+  padding: clamp(16px, 2.4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 4px 16px #172c4608;
+}
+.title {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-top: 4px solid var(--blue);
+  margin-bottom: 16px;
+}
+#subtitle { margin-top: 5px; }
+.grid, .dashboard-row, #admin { display: grid; gap: 14px; margin-block: 14px; }
+.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dashboard-row { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: start; }
+#admin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#admin .admin-history { grid-column: 1 / -1; }
+#detail > .panel { margin-block: 14px; }
+.metric { border-top: 3px solid #7899df; }
+.metric:nth-child(2) { border-top-color: #2b937a; }
+.metric:nth-child(3) { border-top-color: #9a6abc; }
+.metric:nth-child(4) { border-top-color: #ba882d; }
+.metric strong { display: block; font-size: clamp(1.25rem, 2.4vw, 1.8rem); line-height: 1.15; margin-block: 7px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric small:first-child { font-weight: 750; }
+.accent { border-color: #7694d3; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 12px; align-items: end; }
+label { display: grid; gap: 6px; font-size: .87rem; font-weight: 650; min-width: 0; }
+input, select, button, textarea { font: inherit; border-radius: 9px; padding: 8px 11px; min-height: 42px; }
+input, select, textarea { background: #f8faff; color: var(--text); border: 1px solid #c5d2e4; width: 100%; min-width: 0; }
+button { border: 1px solid transparent; background: var(--blue); color: #fff; font-weight: 700; cursor: pointer; }
+button.secondary, .day { color: var(--text); background: #f5f8fd; border-color: var(--line); }
+button:disabled { opacity: .56; cursor: default; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+header :focus-visible { outline-color: #a5c2ff; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.calendar small { text-align: center; font-weight: 700; }
+.day { padding: 3px; font-size: .9rem; min-width: 0; }
+.day.saved { background: #e1ebff; border-color: #8eabe8; color: #183f96; }
+.day[aria-current=true] { background: var(--blue); color: #fff; border-color: var(--blue); }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .89rem; }
+td, th { padding: 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { background: #eff4fc; }
+.breakdown summary { cursor: pointer; color: var(--blue); font-weight: 650; }
+.breakdown dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; white-space: normal; }
+.breakdown dd { margin: 0; text-align: right; }
+.breakdown .total { font-weight: 750; }
+.compact { width: min(450px, 100%); margin: 32px auto; }
+.compact label { margin-block: 12px; }
+.notice { color: #953a14; }
+.actions { margin-top: 12px; }
+progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8px; }
+.unit-welcome { border-inline-start: 4px solid var(--unit-color, var(--blue)); }
+.unit-welcome[data-unit="matriz"] { --unit-color: #315ab8; }
+.unit-welcome[data-unit="joinville"] { --unit-color: #158373; }
+.unit-welcome[data-unit="floripa"] { --unit-color: #b67b24; }
+.unit-welcome p { margin-bottom: 0; }
+@media (max-width: 820px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 660px) {
+  .dashboard-row, #admin { grid-template-columns: minmax(0, 1fr); }
+  .shell { width: calc(100% - 24px); }
+  .grid { gap: 8px; }
+  .metric { padding: 12px; }
+}
 .history-label { display: none; }
 .history-table .breakdown dl { grid-template-columns: minmax(0,1fr) max-content; gap: 8px 12px; }
 .history-table .breakdown dt { overflow-wrap: anywhere; }
-@media (max-width: 760px) {
+@media (max-width: 660px) {
   .history-table, .history-table tbody { display: block; width: 100%; min-width: 0; }
   .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .history-table tr { display: block; padding: 10px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
@@ -49,8 +138,9 @@
 <div class="title"><div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
 <section id="admin" hidden>
 <div class="panel"><h2>Acessos da equipe</h2><p class="muted">Os acessos são provisionados pela administração.</p></div>
-<div class="panel"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
+
 <div class="panel"><label>Consultar colaboradora<select id="person"></select></label></div>
+<div class="panel admin-history"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
 </section>
 <div id="detail" hidden>
 <section id="unitWelcome" class="panel unit-welcome" aria-labelledby="unitName" hidden>
@@ -58,12 +148,14 @@
 <p class="muted">Registre seus contatos e vídeos, acompanhe suas metas e consulte o feedback do mês.</p>
 </section>
 <section id="metrics" class="grid" aria-label="Indicadores do mês"></section>
+<div class="dashboard-row">
 <section class="panel"><h2>Calendário de lançamentos</h2><p class="muted">As datas em azul têm lançamento salvo, inclusive os dias com zero.</p><div id="calendar" class="calendar"></div></section>
 <section id="entry" class="panel" hidden>
 <h2 id="entryTitle">Lançamento diário</h2>
 <p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
 <form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button></form>
 </section>
+</div>
 <section class="panel" aria-labelledby="driveTitle">
 <h2 id="driveTitle">Enviar vídeo ao Drive</h2>
 <p class="muted">Selecione o arquivo e a data de referência. Ele será salvo na pasta da sua loja e do mês. O envio não altera a quantidade de vídeos publicados no lançamento diário.</p>
@@ -76,8 +168,10 @@
 <progress id="uploadProgress" max="100" value="0" aria-label="Progresso do envio" hidden></progress>
 <h3>Arquivos enviados neste mês</h3><div id="driveFiles"></div>
 </section>
+<div class="dashboard-row">
 <section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
 <section class="panel"><h2>Feedback do mês</h2><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
+</div>
 <section id="close" class="panel" hidden>
 <h2>Aprovar fechamento</h2>
 <p class="muted">Confira os registros e os valores. A aprovação bloqueia os lançamentos do mês.</p>
