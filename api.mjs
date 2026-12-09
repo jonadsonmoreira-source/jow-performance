@@ -1,6 +1,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
 
-const entryType = new URLSearchParams(window.location.hash.slice(1)).get('type');
+const entryParams = new URLSearchParams(window.location.hash.slice(1));
+const entryType = entryParams.get('type');
+export const recoveryLinkError = entryParams.has('error') || entryParams.has('error_code');
 export const firstAccess = entryType === 'invite' || entryType === 'recovery';
 const client = createClient('https://dybmkmohknbryzmnglwf.supabase.co','sb_publishable_2OQzoDMfcqUhqrt9OFiKTQ_dKFxptZw');
 const result = async operation => {
@@ -28,6 +30,16 @@ export async function api(path, body) {
   const [route, query] = path.split('?');
   if (route === 'login') {
     await result(client.auth.signInWithPassword({email:body.login.trim(),password:body.senha}));
+    return {};
+  }
+  if (route === 'recover-password') {
+    const redirectTo = window.location.origin + window.location.pathname.replace(/index\.html$/, '');
+    const {error} = await client.auth.resetPasswordForEmail(body.login.trim(), {redirectTo});
+    if (error) {
+      throw new Error(error.status === 429
+        ? 'Aguarde um pouco antes de pedir outro link.'
+        : 'Não foi possível solicitar o link agora. Tente novamente em instantes.');
+    }
     return {};
   }
   if (route === 'logout') {
