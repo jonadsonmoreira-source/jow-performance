@@ -496,7 +496,7 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 </form>
 <section id="ranking" class="panel ranking" aria-labelledby="rankingTitle" hidden>
 <h2 id="rankingTitle">Ranking de eficiência</h2>
-<p class="muted">Contatos e vídeos valem 50% cada. A nota considera a primeira meta de contatos da unidade e o total de vídeos publicados no mês, com uma meta equivalente a 2 por semana do calendário. Cada indicador pontua até atingir sua meta.</p>
+<p class="muted">Contatos e vídeos publicados têm o mesmo peso na nota de eficiência.</p>
 <div id="rankingResults" aria-live="polite"></div>
 </section>
 <p id="profileLoading" class="muted" role="status" hidden>Carregando dados da colaboradora…</p>
@@ -1315,8 +1315,9 @@ async function loadRanking() {
       item.dataset.self = String(row.propria || Boolean(isPreviewProfile(row)));
       item.dataset.place = String(row.colocacao);
       appendEfficiencySummary(item,row);
-      item.append(node('small',row.contatos + ' de ' + row.meta_contatos + ' contatos · '
-        + row.videos + ' de ' + row.meta_videos + ' vídeos','rank-counts muted'));
+      const contacts = row.contatos + (Number(row.contatos) === 1 ? ' contato' : ' contatos');
+      const videos = row.videos + (Number(row.videos) === 1 ? ' vídeo' : ' vídeos');
+      item.append(node('small',contacts + ' · ' + videos,'rank-counts muted'));
       list.append(item);
     }
     region.replaceChildren(list.childElementCount ? list : node('p','Ainda não há contatos ou vídeos publicados no ranking deste mês.','muted'));
