@@ -49,6 +49,9 @@ export async function api(path, body) {
   const {session} = await result(client.auth.getSession());
   if (!session && route === 'me') return {me:null,setup:false};
   if (!session) throw new Error('Entre para continuar.');
+  if (route === 'video-thumbnail') return result(client.rpc('registrar_miniatura_video',{
+    p_id:body.id,p_miniatura:body.image
+  }));
   if (route === 'remove-video') return result(client.rpc('ocultar_video',{p_id:body.id}));
   if (route === 'drive-chunk') {
     const response = await fetch('https://dybmkmohknbryzmnglwf.supabase.co/functions/v1/drive-videos', {
@@ -158,7 +161,7 @@ export async function api(path, body) {
       result(closures().eq('colaboradora',account.id)),
       result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false})),
       listAgenda(account.id).catch(() => null),
-      result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
+      result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
