@@ -541,7 +541,7 @@ body.jow-admin[data-theme="light"] {
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-envios';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-eficiencia';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -949,6 +949,7 @@ function showDriveFiles(files) {
             nav.hidden = list.children.length < 2;
             if (!list.children.length) showDriveFiles([]);
           }
+          if (current?.admin) await loadEfficiency();
         } finally { remove.disabled = false; }
       });
       item.append(remove);
@@ -1053,6 +1054,11 @@ async function loadEfficiency() {
     const stats = node('div',undefined,'pulse-stats');
     const videos = node('div');
     videos.append(node('span','Vídeos publicados','pulse-label'),node('strong',item.videos ?? '—'));
+    if (item.videos != null) videos.append(node('span',
+      item.fechamentoAprovado ? 'Fechamento aprovado' : 'Lançamentos diários','pulse-note'));
+    const jowflix = node('div');
+    jowflix.append(node('span','Vídeos no JowFlix','pulse-label'),
+      node('strong',item.jowflix ?? '—'),node('span','Arquivos ativos do Drive no mês','pulse-note'));
     const tasks = node('div');
     tasks.append(node('span','Demandas concluídas','pulse-label'));
     if (item.demandas > 0) {
@@ -1061,7 +1067,7 @@ async function loadEfficiency() {
     } else {
       tasks.append(node('span',item.demandas === 0 ? 'Sem demandas até a data' : 'Agenda indisponível','pulse-note'));
     }
-    stats.append(videos,tasks);
+    stats.append(videos,jowflix,tasks);
     card.append(contacts,stats);
     grid.append(card);
   }
@@ -1192,6 +1198,7 @@ person.onchange = handle(async () => {
 el('backToTeam').onclick = () => {
   person.value = '';
   person.onchange();
+  void loadEfficiency();
   person.focus();
 };
 month.onchange = handle(async () => {

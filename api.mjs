@@ -11,6 +11,17 @@ const result = async operation => {
   return data;
 };
 const profile = user => client.from('colaboradoras').select('*').eq('usuario',user.id).maybeSingle();
+const activeVideos = (query, accountId, first, end) =>
+  query.eq('colaboradora',accountId).gte('dia',first).lt('dia',end).is('removido_em',null);
+
+async function countActiveVideos(accountId, first, end) {
+  const {count,error} = await activeVideos(
+    client.from('video_arquivos').select('id',{count:'exact',head:true}), accountId, first, end
+  );
+  if (error) throw new Error(error.message);
+  return count;
+}
+
 const serializeClose = row => ({...row, colaboradora:row.colaboradoras?.nome, mes:row.mes.slice(0,7)});
 
 async function listAgenda(accountId, first, last) {
@@ -112,16 +123,18 @@ export async function api(path, body) {
     const byClosure = new Map(closures.map(row => [row.colaboradora,row]));
     return Promise.all(people.map(async person => {
       const closed = byClosure.get(person.id);
-      const [days, tasks] = await Promise.all([
+      const [days, tasks, jowflix] = await Promise.all([
         closed ? [] : result(client.from('diarios').select('contatos,videos')
           .eq('colaboradora',person.id).gte('dia',first).lt('dia',end)),
-        last < first ? [] : listAgenda(person.id,first,last).catch(() => null)
+        last < first ? [] : listAgenda(person.id,first,last).catch(() => null),
+        countActiveVideos(person.id,first,end)
       ]);
       const unit = byUnit.get(person.unidade);
       return {
         id:person.id, nome:person.nome, unidade:unit?.nome, meta:unit?.meta_inicial,
         contatos:closed?.contatos ?? (days.length ? days.reduce((sum, row) => sum + row.contatos,0) : null),
         videos:closed?.videos ?? (days.length ? days.reduce((sum, row) => sum + row.videos,0) : null),
+        jowflix, fechamentoAprovado:Boolean(closed),
         demandas:tasks?.length, concluidas:tasks?.filter(task => task.concluida).length
       };
     }));
@@ -161,7 +174,8 @@ export async function api(path, body) {
       result(closures().eq('colaboradora',account.id)),
       result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false})),
       listAgenda(account.id).catch(() => null),
-      result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg,criado_em').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
+      result(activeVideos(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg,criado_em'),
+        account.id,first,next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
