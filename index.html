@@ -541,7 +541,7 @@ body.jow-admin[data-theme="light"] {
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-eficiencia';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=divergencias-videos';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -1069,6 +1069,31 @@ async function loadEfficiency() {
     }
     stats.append(videos,jowflix,tasks);
     card.append(contacts,stats);
+    if (item.divergencias?.length) {
+      const details = node('details',undefined,'pulse-note');
+      const count = item.divergencias.length;
+      details.append(node('summary',count === 1 ? '1 dia com diferença nos vídeos' :
+        count + ' dias com diferenças nos vídeos'));
+      if (item.fechamentoAprovado) {
+        details.append(node('p','As datas abaixo comparam o diário com os arquivos do JowFlix.'));
+      }
+      const list = node('ul');
+      for (const day of item.divergencias) {
+        const date = day.dia.slice(8) + '/' + day.dia.slice(5,7);
+        const counts = day.lancados + ' no diário, ' + day.ativos + ' no JowFlix';
+        let note = '';
+        if (day.removidos) {
+          note = day.removidos === 1 ? '1 arquivo removido' : day.removidos + ' arquivos removidos';
+        } else if (!day.ativos) {
+          note = 'Sem upload confirmado nesta data';
+        } else if (day.ativos > day.lancados) {
+          note = day.lancados ? 'Mais arquivos ativos que lançamentos' : 'Upload sem lançamento no diário';
+        }
+        list.append(node('li',date + ' · ' + counts + (note ? ' · ' + note : '')));
+      }
+      details.append(list);
+      card.append(details);
+    }
     grid.append(card);
   }
   region.replaceChildren(grid);
