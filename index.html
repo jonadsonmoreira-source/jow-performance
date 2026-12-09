@@ -921,14 +921,16 @@ function showDriveFiles(files) {
       item.append(open);
     }
     if (current.admin) {
-      const remove = node('button','Remover da lista','secondary');
+      const remove = node('button','Mover para a lixeira','secondary');
       remove.type = 'button';
       remove.onclick = handle(async () => {
         const identity = file.nome + (uploadLabel ? '\nEnviado em ' + uploadLabel : '');
-        if (!confirm('Remover da lista do Jow?\n\n' + identity + '\n\nO arquivo permanece no Drive.')) return;
+        if (!confirm('Mover este vídeo para a lixeira do Drive e retirar do JowFlix?\n\n' + identity)) return;
         remove.disabled = true;
         try {
-          await api('remove-video',{id:file.id});
+          const removal = await api('drive',{action:'trash',fileId:file.id,colaboradora:person.value});
+          if (!removal.trashed) throw new Error('O Drive não confirmou a remoção.');
+          status('Vídeo movido para a lixeira do Drive e retirado do JowFlix.');
           item.remove();
           if (region.contains(list)) {
             model.files = model.files.filter(video => video.id !== file.id);
