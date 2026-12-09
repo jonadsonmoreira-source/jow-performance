@@ -161,7 +161,7 @@ export async function api(path, body) {
       result(closures().eq('colaboradora',account.id)),
       result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false})),
       listAgenda(account.id).catch(() => null),
-      result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
+      result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg,criado_em').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
