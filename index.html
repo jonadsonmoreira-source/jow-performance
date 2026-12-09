@@ -134,6 +134,25 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 .agenda-list { padding-left: 1.2rem; }
 .agenda-list li { margin-block: 10px; overflow-wrap: anywhere; }
 .agenda-list button { margin-top: 5px; }
+.agenda-list {
+  display: grid; gap: 9px; max-height: 27rem; overflow: auto;
+  list-style: none; margin: 13px 0 16px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 12px; background: #eef3fa;
+}
+.agenda-list .agenda-card {
+  margin: 0; padding: 11px 13px; border: 1px solid var(--line);
+  border-inline-start: 4px solid #d4a244; border-radius: 9px;
+  background: var(--panel); box-shadow: 0 2px 3px #1626400d;
+}
+.agenda-list .agenda-card.done { border-inline-start-color: #38916b; }
+.agenda-meta, .agenda-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
+.agenda-meta { margin-bottom: 6px; }
+.agenda-tag { border-radius: 5px; padding: 2px 7px; background: #fff1cf; color: #704608; font-weight: 700; }
+.agenda-card.done .agenda-tag { background: #e0f3e9; color: #20593d; }
+.agenda-actions { margin-top: 8px; }
+.agenda-list .agenda-actions button { margin: 0; min-height: 36px; padding: 5px 9px; font-size: .84rem; }
+.agenda-actions .agenda-delete { color: #982c28; border-color: #e6c0bd; background: #fff8f7; }
+#agendaForm { padding-top: 13px; border-top: 1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -226,7 +245,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 </section>
 </main>
 <script type="module">
-import { api, firstAccess } from './api.mjs';
+import { api, firstAccess } from './api.mjs?v=agenda-cartoes';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -342,10 +361,13 @@ function showAgenda() {
   }
   const list = node('ul',undefined,'agenda-list');
   for (const task of model.agenda.filter(item => !day || item.dia === day)) {
-    const item = node('li');
-    item.append(node('strong',(!day ? task.dia.split('-').reverse().join('/') + ' · ' : '') + (task.horario ? task.horario.slice(0,5) + ' · ' : '') + task.titulo),
-      node('div',task.concluida ? 'Concluída' : 'Agendada','muted'));
-    if (task.observacao) item.append(node('div',task.observacao));
+    const item = node('li',undefined,task.concluida ? 'agenda-card done' : 'agenda-card');
+    const meta = node('div',undefined,'agenda-meta');
+    meta.append(node('small',task.concluida ? 'Concluída' : 'Agendada','agenda-tag'));
+    if (!day) meta.append(node('small',task.dia.split('-').reverse().join('/')));
+    if (task.horario) meta.append(node('small',task.horario.slice(0,5)));
+    item.append(meta,node('strong',task.titulo));
+    if (task.observacao) item.append(node('div',task.observacao,'muted'));
     const button = node('button',task.concluida ? 'Reabrir demanda' : 'Marcar como concluída','secondary');
     button.type = 'button';
     button.onclick = handle(async () => {
@@ -355,7 +377,28 @@ function showAgenda() {
         await loadDashboard();
       } finally { button.disabled = false; }
     });
-    item.append(button);
+    const actions = node('div',undefined,'agenda-actions');
+    actions.append(button);
+    if (current.admin) {
+      const remove = node('button','Excluir','secondary agenda-delete');
+      remove.type = 'button';
+      remove.setAttribute('aria-label','Excluir demanda ' + task.titulo);
+      remove.onclick = handle(async () => {
+        if (!confirm('Excluir a demanda “' + task.titulo + '” de ' + task.dia.split('-').reverse().join('/') + '?')) return;
+        remove.disabled = true;
+        button.disabled = true;
+        try {
+          await api('agenda-delete',{id:task.id});
+          await loadDashboard();
+          status('Demanda excluída.');
+        } finally {
+          remove.disabled = false;
+          button.disabled = false;
+        }
+      });
+      actions.append(remove);
+    }
+    item.append(actions);
     list.append(item);
   }
   region.replaceChildren(list.children.length ? list : node('p',day ? 'Nenhuma demanda para esta data.' : 'Nenhuma demanda cadastrada.','muted'));
