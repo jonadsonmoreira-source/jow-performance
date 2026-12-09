@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jow Performance</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&amp;display=swap">
 <style>
 :root {
   color-scheme: light;
@@ -264,6 +265,96 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 @media (prefers-reduced-motion: reduce) {
   .pulse-card, .pulse-fill { animation: none; }
 }
+
+body.jow-admin {
+  --admin-canvas: #0d0d11;
+  --admin-surface: #19191f;
+  --admin-line: #34343e;
+  --admin-ink: #f5f4f8;
+  --admin-muted: #b0afbd;
+  --admin-accent: #c6b7ff;
+}
+body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
+.jow-admin > header,
+.jow-admin #app > .title,
+.jow-admin #admin {
+  font-family: Manrope, system-ui, sans-serif;
+  color: var(--admin-ink);
+}
+.jow-admin > header {
+  background: #101014;
+  border-bottom: 1px solid var(--admin-line);
+}
+.jow-admin .logo span { color: var(--admin-accent); }
+.jow-admin #logout {
+  background: #22222a;
+  color: var(--admin-ink);
+  border-color: var(--admin-line);
+  border-radius: 999px;
+  padding-inline: 16px;
+}
+.jow-admin #app > .title {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-line);
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 22px;
+  box-shadow: none;
+}
+.jow-admin #welcome {
+  font-size: clamp(1.9rem, 5vw, 3.6rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.jow-admin #subtitle,
+.jow-admin #admin .muted { color: var(--admin-muted); }
+.jow-admin #admin > .panel {
+  color: var(--admin-ink);
+  border-color: var(--admin-line);
+  border-radius: 22px;
+  background: var(--admin-surface);
+  box-shadow: none;
+}
+.jow-admin #month,
+.jow-admin #person {
+  color-scheme: dark;
+  color: var(--admin-ink);
+  background: #23232b;
+  border-color: #484854;
+  border-radius: 12px;
+}
+.jow-admin #admin th { background: #24242d; }
+.jow-admin #admin :is(th,td) { border-bottom-color: var(--admin-line); }
+.jow-admin #admin summary { color: var(--admin-accent); }
+.jow-admin :is(#logout,#month,#admin *):focus-visible { outline-color: var(--admin-accent); }
+.jow-admin #admin > .team-pulse {
+  --pulse-muted: var(--admin-muted);
+  --pulse-line: var(--admin-line);
+  padding: clamp(20px, 3vw, 36px);
+  background: radial-gradient(ellipse at 100% 0%, #231d39, transparent 58%), #121217;
+}
+.jow-admin .team-pulse h2 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .15em .5em;
+  font-size: clamp(1.65rem, 3.8vw, 3rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.pulse-month {
+  color: var(--admin-muted);
+  font-size: .56em;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+.jow-admin .pulse-card {
+  background: #1b1b22;
+  border-radius: 18px;
+  padding: clamp(15px, 2vw, 22px);
+}
+.jow-admin .pulse-track { background: #33333f; }
+.jow-admin .pulse-score { font-weight: 800; }
+.pulse-note + .pulse-note { margin-top: .12rem; }
 </style>
 </head>
 <body>
@@ -290,7 +381,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 
 <div class="panel"><label>Consultar colaboradora<select id="person"></select></label></div>
 <section class="panel admin-history team-pulse" aria-labelledby="teamPulseTitle">
-<h2 id="teamPulseTitle">Eficiência da equipe</h2>
+<h2 id="teamPulseTitle">Eficiência da equipe <span id="teamPulseMonth" class="pulse-month"></span></h2>
 <p class="pulse-caption">Progresso do mês selecionado. A agenda considera as demandas com data até hoje.</p>
 <div id="teamEfficiency" aria-live="polite"></div>
 </section>
@@ -712,6 +803,10 @@ async function loadEfficiency() {
   const region = el('teamEfficiency');
   const request = ++efficiencyLoadId;
   const selectedMonth = month.value;
+  el('teamPulseMonth').textContent = selectedMonth
+    ? new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})
+      .format(new Date(selectedMonth + '-01T00:00:00Z'))
+    : '';
   region.replaceChildren(node('p', selectedMonth ? 'Carregando indicadores…' : 'Selecione um mês para consultar os indicadores.', 'pulse-note'));
   if (!selectedMonth) return;
   let rows;
@@ -793,6 +888,7 @@ async function init() {
   el('activate').hidden = true;
   const {me, setup} = await api('me');
   current = me;
+  document.body.classList.toggle('jow-admin',Boolean(me?.admin));
   el('detail').hidden = true;
   el('auth').hidden = Boolean(me);
   el('app').hidden = !me;
