@@ -11,6 +11,18 @@ const result = async operation => {
 const profile = user => client.from('colaboradoras').select('*').eq('usuario',user.id).maybeSingle();
 const serializeClose = row => ({...row, colaboradora:row.colaboradoras?.nome, mes:row.mes.slice(0,7)});
 
+async function listAgenda(accountId) {
+  const tasks = [];
+  const pageSize = 100;
+  for (let start = 0; ; start += pageSize) {
+    const page = await result(client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida')
+      .eq('colaboradora',accountId).order('dia').order('horario',{nullsFirst:false}).order('id')
+      .range(start,start + pageSize - 1));
+    tasks.push(...page);
+    if (page.length < pageSize) return tasks;
+  }
+}
+
 export async function api(path, body) {
   const [route, query] = path.split('?');
   if (route === 'login') {
@@ -94,9 +106,7 @@ export async function api(path, body) {
       result(client.from('diarios').select('dia,contatos,videos,comentarios').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('dia')),
       result(closures().eq('colaboradora',account.id)),
       result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false})),
-      result(client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida')
-        .eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10))
-        .order('dia').order('horario',{nullsFirst:false})).catch(() => null),
+      listAgenda(account.id).catch(() => null),
       result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
     ]);
     const rows = history.map(serializeClose);
