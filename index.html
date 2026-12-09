@@ -410,6 +410,28 @@ body.jow-admin[data-theme="light"] {
   .bar-actions { justify-content: end; }
   .jow-admin .bar { gap: 8px; }
 }
+
+#driveFiles { margin-top: 16px; }
+.flix-nav { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 10px; }
+.flix-nav button { min-width: 44px; border-radius: 999px; }
+.flix-rail {
+  display: grid; grid-auto-flow: column; grid-auto-columns: clamp(140px, 23vw, 205px);
+  gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+  margin: 0; padding: 4px 4px 12px; list-style: none;
+}
+.flix-card { scroll-snap-align: start; min-width: 0; }
+.flix-cover {
+  position: relative; overflow: hidden; isolation: isolate; display: grid; align-items: end;
+  aspect-ratio: 9 / 14; border-radius: 16px; text-decoration: none;
+  background: radial-gradient(ellipse at top right,#4c3e83,transparent 72%),#201939;
+}
+.flix-rail .flix-cover, .jow-admin #detail a.flix-cover { color: #fff; }
+.flix-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+.flix-cover::after { content: ''; position: absolute; inset: 20% 0 0; background: linear-gradient(transparent, #120d20 99%); z-index: -1; }
+.flix-play { position: absolute; top: 10px; right: 10px; padding: 4px 9px; background: #160f28bd; border-radius: 999px; }
+.flix-caption { display: grid; gap: 3px; padding: 12px; font-size: .84rem; overflow-wrap: anywhere; }
+.flix-caption small { color: #ded6eb; }
+.flix-card > button { margin-top: 7px; font-size: .76rem; }
 </style>
 </head>
 <body>
@@ -478,7 +500,7 @@ body.jow-admin[data-theme="light"] {
 </section>
 </div>
 <section class="panel" aria-labelledby="driveTitle">
-<h2 id="driveTitle">Vídeos no Drive</h2>
+<h2 id="driveTitle">JowFlix</h2>
 <details id="videoUpload" open><summary id="videoUploadLabel">Enviar vídeo</summary>
 <p class="muted">Selecione o arquivo e a data de referência. Ele será salvo na pasta da sua loja e do mês. O envio não altera a quantidade de vídeos publicados no lançamento diário.</p>
 <form id="uploadForm" class="fields">
@@ -489,7 +511,7 @@ body.jow-admin[data-theme="light"] {
 <p id="uploadStatus" role="status" aria-live="polite" class="muted"></p>
 <progress id="uploadProgress" max="100" value="0" aria-label="Progresso do envio" hidden></progress>
 </details>
-<h3>Arquivos enviados neste mês</h3><div id="driveFiles"></div>
+<div id="driveFiles" aria-label="Vídeos enviados neste mês"></div>
 </section>
 <div class="dashboard-row">
 <section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
@@ -518,7 +540,7 @@ body.jow-admin[data-theme="light"] {
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=recuperar-senha';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -832,36 +854,115 @@ async function loadDashboard() {
   el('detail').hidden = false;
 }
 function showDriveFiles(files) {
-  const region=el('driveFiles');
+  const region = el('driveFiles');
   region.replaceChildren();
-  if(!files.length) {region.append(node('p','Nenhum arquivo enviado neste mês.','muted'));return;}
-  const list=node('ul');
-  for(const file of files) {
-    const item=node('li'), link=node('a',file.nome);
-    const url=new URL(file.drive_url);
-    if(url.origin==='https://drive.google.com') {link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';}
-    link.style.color='#afc5ff';
-    item.append(link,node('small',' · '+file.dia+' · '+(file.tamanho/1024/1024).toFixed(1)+' MB'));
+  if (!files.length) {
+    region.append(node('p','Nenhum vídeo enviado neste mês.','muted'));
+    return;
+  }
+  const list = node('ul',undefined,'flix-rail');
+  list.tabIndex = 0;
+  list.setAttribute('aria-label','Carrossel de vídeos');
+  const nav = node('div',undefined,'flix-nav');
+  const previous = node('button','‹','secondary');
+  const next = node('button','›','secondary');
+  for (const [button,label,step] of [[previous,'Vídeos anteriores',-1],[next,'Próximos vídeos',1]]) {
+    button.type = 'button';
+    button.setAttribute('aria-label',label);
+    button.onclick = () => list.scrollBy({
+      left: step * list.clientWidth * .75,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    });
+    nav.append(button);
+  }
+  nav.hidden = files.length < 2;
+  for (const file of files) {
+    const item = node('li',undefined,'flix-card');
+    let url;
+    try { url = new URL(file.drive_url); } catch {}
+    const canOpen = url?.origin === 'https://drive.google.com';
+    const cover = node(canOpen ? 'a' : 'div',undefined,'flix-cover');
+    if (canOpen) {
+      cover.href = url.href;
+      cover.target = '_blank';
+      cover.rel = 'noopener noreferrer';
+      cover.setAttribute('aria-label','Abrir ' + file.nome + ' no Drive');
+      const play = node('span','▶','flix-play');
+      play.setAttribute('aria-hidden','true');
+      cover.append(play);
+    }
+    if (file.miniatura_jpeg?.startsWith('data:image/jpeg;base64,')) {
+      const image = node('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.onerror = () => image.remove();
+      image.src = file.miniatura_jpeg;
+      cover.append(image);
+    }
+    const caption = node('span',undefined,'flix-caption');
+    caption.append(node('strong',file.nome),node('small',file.dia.split('-').reverse().join('/') +
+      ' · ' + (file.tamanho / 1024 / 1024).toFixed(1) + ' MB'));
+    cover.append(caption);
+    item.append(cover);
     if (current.admin) {
       const remove = node('button','Remover da lista','secondary');
       remove.type = 'button';
-      remove.style.marginInlineStart = '8px';
-      remove.addEventListener('click', handle(async () => {
+      remove.onclick = handle(async () => {
         if (!confirm('Remover este vídeo da lista do Jow? O arquivo permanece no Drive.')) return;
         remove.disabled = true;
         try {
           await api('remove-video',{id:file.id});
           item.remove();
-          if (region.contains(list) && !list.children.length) showDriveFiles([]);
-        } finally {
-          remove.disabled = false;
-        }
-      }));
+          if (region.contains(list)) {
+            model.files = model.files.filter(video => video.id !== file.id);
+            nav.hidden = list.children.length < 2;
+            if (!list.children.length) showDriveFiles([]);
+          }
+        } finally { remove.disabled = false; }
+      });
       item.append(remove);
     }
     list.append(item);
   }
-  region.append(list);
+  region.append(nav,list);
+}
+function captureVideoThumbnail(file) {
+  return new Promise(resolve => {
+    const video = document.createElement('video');
+    const source = URL.createObjectURL(file);
+    const finish = image => {
+      clearTimeout(timeout);
+      video.onloadeddata = video.onseeked = video.onerror = null;
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(source);
+      resolve(image);
+    };
+    const capture = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1,360 / Math.max(video.videoWidth,video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+        const image = canvas.toDataURL('image/jpeg',.72);
+        finish(image.startsWith('data:image/jpeg;base64,') && image.length <= 131072 ? image : null);
+      } catch { finish(null); }
+    };
+    const timeout = setTimeout(() => finish(null),5000);
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.onloadeddata = () => {
+      video.onloadeddata = null;
+      if (Number.isFinite(video.duration) && video.duration > 1) {
+        video.onseeked = capture;
+        video.currentTime = Math.min(.8,video.duration / 3);
+      } else capture();
+    };
+    video.onerror = () => finish(null);
+    video.src = source;
+  });
 }
 let efficiencyLoadId = 0;
 async function loadEfficiency() {
@@ -1023,7 +1124,6 @@ async function init() {
   el('subtitle').textContent = me.admin ? 'Painel administrativo' : '';
   el('videoUpload').open = !me.admin;
   el('videoUploadLabel').hidden = !me.admin;
-  el('driveTitle').textContent = me.admin ? 'Vídeos no Drive' : 'Enviar vídeo ao Drive';
   if (me.admin) {
     let theme = 'dark';
     try { if (localStorage.getItem('jow-admin-theme') === 'light') theme = 'light'; } catch {}
@@ -1123,6 +1223,7 @@ el('uploadForm').onsubmit = async event => {
     if(!file||!dia) throw new Error('Selecione a data e o vídeo.');
     const mime=videoType(file);
     if(!pendingUpload || pendingUpload.file!==file || pendingUpload.dia!==dia || pendingUpload.collaborator!==collaborator) pendingUpload={file,dia,collaborator};
+    pendingUpload.thumbnail ??= captureVideoThumbnail(file).catch(() => null);
     uploading=true;
     person.disabled = true;
     el('backToTeam').disabled = true;
@@ -1137,6 +1238,8 @@ el('uploadForm').onsubmit = async event => {
     }, (_url,chunk,range) => api('drive-chunk',{ticket:uploadSession.ticket,chunk,range}));
     message.textContent='Arquivo enviado. Confirmando no painel…';
     await api('drive',{action:'complete',fileId:pendingUpload.session.fileId,colaboradora:person.value});
+    const image = await pendingUpload.thumbnail;
+    if (image) await api('video-thumbnail',{id:uploadSession.fileId,image}).catch(() => {});
     pendingUpload=null;
     form.arquivo.value='';
     month.value=dia.slice(0,7);
