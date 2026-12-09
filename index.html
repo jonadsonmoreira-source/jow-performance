@@ -153,6 +153,13 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 .agenda-list .agenda-actions button { margin: 0; min-height: 36px; padding: 5px 9px; font-size: .84rem; }
 .agenda-actions .agenda-delete { color: #982c28; border-color: #e6c0bd; background: #fff8f7; }
 #agendaForm { padding-top: 13px; border-top: 1px solid var(--line); }
+.agenda-layout { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.agenda-calendar-column { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 660px) {
+  .agenda-layout { grid-template-columns: minmax(0,1fr); }
+  .agenda-calendar-column { display: contents; }
+  .agenda-layout #entry { order: 1; }
+}
 </style>
 </head>
 <body>
@@ -186,8 +193,15 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 <p class="muted">Registre seus contatos e vídeos, acompanhe suas metas e consulte o feedback do mês.</p>
 </section>
 <section id="metrics" class="grid" aria-label="Indicadores do mês"></section>
-<div class="dashboard-row">
+<div class="dashboard-row agenda-layout">
+<div class="agenda-calendar-column">
 <section class="panel"><h2>Calendário e agenda</h2><div class="calendar-key" aria-label="Legenda do calendário"><span class="saved">Lançamento salvo</span><span class="pending">Demanda pendente</span><span class="done">Demandas concluídas</span></div><div id="calendar" class="calendar"></div></section>
+<section id="entry" class="panel" hidden>
+<h2 id="entryTitle">Lançamento diário</h2>
+<p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
+<form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button><p id="daySaveStatus" class="day-save-status" role="status"></p></form>
+</section>
+</div>
 <section class="panel" aria-labelledby="agendaTitle">
 <h2 id="agendaTitle">Todas as demandas</h2>
 <button id="showAllAgenda" type="button" class="secondary actions" hidden>Ver todas as demandas</button>
@@ -199,11 +213,6 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 <label>Observação (opcional)<input name="observacao" maxlength="1000"></label>
 <button>Agendar demanda</button>
 </form>
-</section>
-<section id="entry" class="panel" hidden>
-<h2 id="entryTitle">Lançamento diário</h2>
-<p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
-<form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button><p id="daySaveStatus" class="day-save-status" role="status"></p></form>
 </section>
 </div>
 <section class="panel" aria-labelledby="driveTitle">
