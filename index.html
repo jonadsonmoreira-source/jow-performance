@@ -483,8 +483,8 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 <span id="photoStatus" class="muted" role="status"></span>
 </form>
 <section id="ranking" class="panel ranking" aria-labelledby="rankingTitle" hidden>
-<h2 id="rankingTitle">Ranking de contatos</h2>
-<p class="muted">Primeiros três lugares e sua posição. A pontuação é o percentual da primeira meta de contatos da sua unidade.</p>
+<h2 id="rankingTitle">Ranking de eficiência</h2>
+<p class="muted">Contatos e vídeos valem 50% cada. A nota considera a primeira meta de contatos da unidade e o total de vídeos publicados no mês, com uma meta equivalente a 2 por semana do calendário. Cada indicador pontua até atingir sua meta.</p>
 <div id="rankingResults" aria-live="polite"></div>
 </section>
 <p id="profileLoading" class="muted" role="status" hidden>Carregando dados da colaboradora…</p>
@@ -1249,12 +1249,20 @@ async function loadRanking() {
       item.dataset.self = String(row.propria);
       const label = node('div');
       label.append(node('strong',row.nome + (row.propria ? ' (você)' : '')),node('small',row.unidade,'muted'));
+      const contacts = row.contatos + ' de ' + row.meta_contatos + ' contatos';
+      const videos = row.videos + ' de ' + row.meta_videos + ' vídeos';
+      const highlight = {
+        contatos:'Contatos puxaram a nota',
+        videos:'Vídeos puxaram a nota',
+        equilibrio:'Contatos e vídeos contribuíram por igual'
+      }[row.destaque];
+      label.append(node('small',highlight + ' · ' + contacts + ' · ' + videos,'muted'));
       item.append(node('strong',row.colocacao + 'º'),avatar(row.nome,row.foto),label,node('strong',percent.format(row.percentual / 100)));
       list.append(item);
     }
-    region.replaceChildren(list.childElementCount ? list : node('p','Ainda não há contatos no ranking deste mês.','muted'));
+    region.replaceChildren(list.childElementCount ? list : node('p','Ainda não há contatos ou vídeos publicados no ranking deste mês.','muted'));
     if (!account.admin && !rows.some(row=>row.propria) && list.childElementCount) {
-      region.append(node('p','Sua posição aparece quando você registra contatos no mês.','muted'));
+      region.append(node('p','Sua posição aparece quando você registra contatos ou vídeos publicados no mês.','muted'));
     }
   } catch {
     if (request === rankingRequest && current === account) region.textContent = 'Não foi possível carregar o ranking.';
