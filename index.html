@@ -436,6 +436,16 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 .flix-caption small { color: #ded6eb; }
 .flix-drive-link { display: block; margin-top: 8px; font-size: .8rem; }
 .flix-card > button { margin-top: 7px; font-size: .76rem; }
+.profile-photo { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-block:14px; }
+.profile-photo[hidden], .ranking[hidden] { display:none; }
+.profile-photo input { max-width:100%; }
+.jow-avatar { width:48px; height:48px; flex:none; display:grid; place-items:center; border-radius:50%; overflow:hidden; background:#e5edff; color:#1d3a73; font-weight:700; }
+.jow-avatar img { width:100%; height:100%; object-fit:cover; }
+.ranking { margin-bottom:16px; }
+.ranking-list { display:grid; gap:8px; padding:0; list-style:none; margin-bottom:0; }
+.ranking-list li { display:grid; grid-template-columns:2rem 48px minmax(0,1fr) auto; align-items:center; gap:10px; padding:8px; border:1px solid var(--line, #78839c); border-radius:12px; }
+.ranking-list li[data-self="true"] { border-color:var(--blue,#4265ba); }
+.ranking-list small { display:block; }
 </style>
 </head>
 <body>
@@ -466,6 +476,17 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 <div><div class="admin-nav"><button id="backToTeam" type="button" class="secondary" hidden>← Voltar à equipe</button></div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div>
 <div class="admin-controls"><label id="personControl" hidden>Consultar colaboradora<select id="person"></select></label><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
 </div>
+<form id="profilePhoto" class="profile-photo" hidden>
+<div id="profileAvatar"></div>
+<label>Foto de perfil<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<button type="button" id="removePhoto" class="secondary" hidden>Remover foto</button>
+<span id="photoStatus" class="muted" role="status"></span>
+</form>
+<section id="ranking" class="panel ranking" aria-labelledby="rankingTitle" hidden>
+<h2 id="rankingTitle">Ranking de contatos</h2>
+<p class="muted">Primeiros três lugares e sua posição. A pontuação é o percentual da primeira meta de contatos da sua unidade.</p>
+<div id="rankingResults" aria-live="polite"></div>
+</section>
 <p id="profileLoading" class="muted" role="status" hidden>Carregando dados da colaboradora…</p>
 <section id="admin" hidden>
 <section class="panel admin-history team-pulse" aria-labelledby="teamPulseTitle">
@@ -1140,6 +1161,112 @@ async function loadSelectedProfile() {
     if (requestId === loadId) el('profileLoading').hidden = true;
   }
 }
+let rankingRequest = 0;
+let photoRequest = 0;
+
+function avatar(name, photo) {
+  const initials = name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase();
+  const badge = node('span', initials, 'jow-avatar');
+  badge.setAttribute('aria-hidden','true');
+  if (photo?.startsWith('data:image/jpeg;base64,/9j/')) {
+    const image = node('img');
+    image.alt = '';
+    image.onerror = () => badge.replaceChildren(initials);
+    image.src = photo;
+    badge.replaceChildren(image);
+  }
+  return badge;
+}
+
+function showProfilePhoto(photo) {
+  el('profileAvatar').replaceChildren(avatar(current.nome, photo));
+  el('removePhoto').hidden = !photo;
+}
+
+async function preparePhoto(file) {
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 15 * 1024 * 1024) {
+    throw new Error('Escolha uma imagem JPG, PNG ou WebP de até 15 MB.');
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const size = Math.min(image.naturalWidth, image.naturalHeight);
+    const canvas = node('canvas');
+    canvas.width = canvas.height = 256;
+    const context = canvas.getContext('2d', {alpha:false});
+    context.fillStyle = '#ffffff';
+    context.fillRect(0,0,256,256);
+    context.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,256,256);
+    return canvas.toDataURL('image/jpeg',0.82);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function changeProfilePhoto(file) {
+  const account = current;
+  const request = ++photoRequest;
+  const input = fields('profilePhoto').photo;
+  const remove = el('removePhoto');
+  const message = el('photoStatus');
+  input.disabled = remove.disabled = true;
+  message.textContent = file ? 'Salvando foto…' : 'Removendo foto…';
+  try {
+    const photo = file ? await preparePhoto(file) : null;
+    if (current !== account) return;
+    const saved = await api('profile-photo',{photo});
+    if (current !== account) return;
+    showProfilePhoto(saved);
+    message.textContent = saved ? 'Foto atualizada.' : 'Foto removida.';
+    void loadRanking();
+  } catch (error) {
+    if (current === account) message.textContent = error.message || 'Não foi possível atualizar a foto.';
+  } finally {
+    if (request === photoRequest) {
+      input.value = '';
+      input.disabled = remove.disabled = false;
+    }
+  }
+}
+
+async function loadRanking() {
+  const request = ++rankingRequest;
+  const account = current;
+  const selected = month.value;
+  const region = el('rankingResults');
+  el('ranking').hidden = !account || !selected;
+  if (!account || !selected) return;
+  region.textContent = 'Carregando ranking…';
+  try {
+    const rows = await api('ranking?mes=' + selected);
+    if (request !== rankingRequest || current !== account || month.value !== selected) return;
+    const list = node('ol', undefined, 'ranking-list');
+    const percent = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
+    for (const row of rows) {
+      const item = node('li');
+      item.dataset.self = String(row.propria);
+      const label = node('div');
+      label.append(node('strong',row.nome + (row.propria ? ' (você)' : '')),node('small',row.unidade,'muted'));
+      item.append(node('strong',row.colocacao + 'º'),avatar(row.nome,row.foto),label,node('strong',percent.format(row.percentual / 100)));
+      list.append(item);
+    }
+    region.replaceChildren(list.childElementCount ? list : node('p','Ainda não há contatos no ranking deste mês.','muted'));
+    if (!account.admin && !rows.some(row=>row.propria) && list.childElementCount) {
+      region.append(node('p','Sua posição aparece quando você registra contatos no mês.','muted'));
+    }
+  } catch {
+    if (request === rankingRequest && current === account) region.textContent = 'Não foi possível carregar o ranking.';
+  }
+}
+
+fields('profilePhoto').photo.onchange = event => {
+  const file = event.target.files[0];
+  if (file) void changeProfilePhoto(file);
+};
+el('removePhoto').onclick = () => void changeProfilePhoto(null);
+
 async function init() {
   if (needsPassword && !recoveryLinkError) {
     try {
@@ -1161,6 +1288,21 @@ async function init() {
   el('activate').hidden = true;
   const {me, setup} = await api('me');
   current = me;
+  const photoVersion = ++photoRequest;
+  el('profilePhoto').reset();
+  fields('profilePhoto').photo.disabled = false;
+  el('removePhoto').disabled = false;
+  el('photoStatus').textContent = '';
+  el('profilePhoto').hidden = !me || me.admin;
+  if (me && !me.admin) {
+    showProfilePhoto(null);
+    api('profile-photo').then(photo => {
+      if (current === me && photoRequest === photoVersion) showProfilePhoto(photo);
+    }).catch(() => {
+      if (current === me && photoRequest === photoVersion) el('photoStatus').textContent = 'Não foi possível carregar sua foto.';
+    });
+  }
+  void loadRanking();
   document.body.classList.toggle('jow-admin',Boolean(me?.admin));
   el('detail').hidden = true;
   el('auth').hidden = Boolean(me);
@@ -1236,6 +1378,7 @@ el('backToTeam').onclick = () => {
 };
 month.onchange = handle(async () => {
   agendaDay = null;
+  void loadRanking();
   await Promise.all([loadSelectedProfile(), current.admin ? loadEfficiency() : null]);
 });
 el('logout').onclick = handle(async () => {agendaDay=null;pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
@@ -1260,6 +1403,7 @@ el('dayForm').onsubmit = handle(async () => {
   }
   selectedDay = dia;
   month.value = dia.slice(0,7);
+  void loadRanking();
   const confirmation = 'Lançamento de ' + dia.slice(8) + '/' + dia.slice(5,7) + ' salvo.';
   try {
     await loadDashboard();
@@ -1282,6 +1426,7 @@ el('closeForm').onsubmit = handle(async () => {
     ajuda:Math.round(form.ajuda.valueAsNumber*100),nota:form.nota.value});
   await Promise.all([loadTeam(), loadEfficiency()]);
   await loadDashboard();
+  void loadRanking();
   status('Fechamento aprovado.');
 });
 el('uploadForm').onsubmit = async event => {
