@@ -14,12 +14,37 @@ const profile = user => client.from('colaboradoras').select('*').eq('usuario',us
 const activeVideos = (query, accountId, first, end) =>
   query.eq('colaboradora',accountId).gte('dia',first).lt('dia',end).is('removido_em',null);
 
-async function countActiveVideos(accountId, first, end) {
-  const {count,error} = await activeVideos(
-    client.from('video_arquivos').select('id',{count:'exact',head:true}), accountId, first, end
-  );
-  if (error) throw new Error(error.message);
-  return count;
+function compareVideoDays(days, files) {
+  const byDay = new Map(days.map(row => [row.dia, {
+    dia:row.dia, lancados:row.videos ?? 0, ativos:0, removidos:0
+  }]));
+  let jowflix = 0;
+  for (const file of files) {
+    if (!byDay.has(file.dia)) {
+      byDay.set(file.dia,{dia:file.dia,lancados:0,ativos:0,removidos:0});
+    }
+    const day = byDay.get(file.dia);
+    if (file.removido_em) day.removidos++;
+    else {
+      day.ativos++;
+      jowflix++;
+    }
+  }
+  const divergencias = [...byDay.values()].filter(day => day.lancados !== day.ativos)
+    .sort((left,right) => left.dia.localeCompare(right.dia));
+  return {jowflix,divergencias};
+}
+
+async function listVideoRecords(accountId, first, end) {
+  const files = [];
+  const pageSize = 100;
+  for (let start = 0; ; start += pageSize) {
+    const page = await result(client.from('video_arquivos').select('dia,removido_em')
+      .eq('colaboradora',accountId).gte('dia',first).lt('dia',end)
+      .order('dia').order('id').range(start,start + pageSize - 1));
+    files.push(...page);
+    if (page.length < pageSize) return files;
+  }
 }
 
 const serializeClose = row => ({...row, colaboradora:row.colaboradoras?.nome, mes:row.mes.slice(0,7)});
@@ -123,18 +148,18 @@ export async function api(path, body) {
     const byClosure = new Map(closures.map(row => [row.colaboradora,row]));
     return Promise.all(people.map(async person => {
       const closed = byClosure.get(person.id);
-      const [days, tasks, jowflix] = await Promise.all([
-        closed ? [] : result(client.from('diarios').select('contatos,videos')
+      const [days, tasks, files] = await Promise.all([
+        result(client.from('diarios').select('dia,contatos,videos')
           .eq('colaboradora',person.id).gte('dia',first).lt('dia',end)),
         last < first ? [] : listAgenda(person.id,first,last).catch(() => null),
-        countActiveVideos(person.id,first,end)
+        listVideoRecords(person.id,first,end)
       ]);
       const unit = byUnit.get(person.unidade);
       return {
         id:person.id, nome:person.nome, unidade:unit?.nome, meta:unit?.meta_inicial,
         contatos:closed?.contatos ?? (days.length ? days.reduce((sum, row) => sum + row.contatos,0) : null),
         videos:closed?.videos ?? (days.length ? days.reduce((sum, row) => sum + row.videos,0) : null),
-        jowflix, fechamentoAprovado:Boolean(closed),
+        ...compareVideoDays(days,files), fechamentoAprovado:Boolean(closed),
         demandas:tasks?.length, concluidas:tasks?.filter(task => task.concluida).length
       };
     }));
