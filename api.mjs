@@ -64,6 +64,20 @@ export async function api(path, body) {
     ]);
     return {accounts:people.map(person=>({...person,login:person.id})),units,history:history.map(serializeClose)};
   }
+  if (route === 'agenda-create') {
+    const account = await result(admin
+      ? client.from('colaboradoras').select('id').eq('id',body.login).single()
+      : profile(user));
+    if (!account) throw new Error('Acesso ainda não vinculado.');
+    return result(client.from('agenda_demandas').insert({
+      colaboradora:account.id,dia:body.dia,titulo:body.titulo.trim(),
+      horario:body.horario || null,observacao:body.observacao.trim()
+    }));
+  }
+  if (route === 'agenda-status') {
+    return result(client.from('agenda_demandas').update({concluida:body.concluida})
+      .eq('id',body.id).select('id').single());
+  }
   if (route === 'dashboard') {
     const params = new URLSearchParams(query);
     const month = params.get('mes');
@@ -75,18 +89,21 @@ export async function api(path, body) {
     const first = month + '-01';
     const next = new Date(first + 'T00:00:00Z');
     next.setUTCMonth(next.getUTCMonth()+1);
-    const [unit,days,history,entries,files] = await Promise.all([
+    const [unit,days,history,entries,agenda,files] = await Promise.all([
       result(client.from('unidades').select('*').eq('id',account.unidade).single()),
       result(client.from('diarios').select('dia,contatos,videos,comentarios').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('dia')),
       result(closures().eq('colaboradora',account.id)),
       result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false})),
+      result(client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida')
+        .eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10))
+        .order('dia').order('horario',{nullsFirst:false})).catch(() => null),
       result(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
     const total = days.reduce((sum,row)=>sum+row.contatos,0);
     const bonus = closed?.bonus_contatos ?? (total>=unit.meta_maxima ? 75000 : total===unit.meta_inicial ? 50000 : total>unit.meta_inicial || !days.length ? null : 0);
-    return {unit,days,history:rows,closed,bonus,feedback:entries,files};
+    return {unit,days,history:rows,closed,bonus,feedback:entries,files,agenda};
   }
   if (route === 'day') {
     const account = await result(profile(user));
