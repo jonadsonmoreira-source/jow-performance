@@ -11,12 +11,13 @@ const result = async operation => {
 const profile = user => client.from('colaboradoras').select('*').eq('usuario',user.id).maybeSingle();
 const serializeClose = row => ({...row, colaboradora:row.colaboradoras?.nome, mes:row.mes.slice(0,7)});
 
-async function listAgenda(accountId) {
+async function listAgenda(accountId, first, last) {
   const tasks = [];
   const pageSize = 100;
   for (let start = 0; ; start += pageSize) {
-    const page = await result(client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida')
-      .eq('colaboradora',accountId).order('dia').order('horario',{nullsFirst:false}).order('id')
+    let query = client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida').eq('colaboradora',accountId);
+    if (first) query = query.gte('dia',first).lte('dia',last);
+    const page = await result(query.order('dia').order('horario',{nullsFirst:false}).order('id')
       .range(start,start + pageSize - 1));
     tasks.push(...page);
     if (page.length < pageSize) return tasks;
@@ -75,6 +76,40 @@ export async function api(path, body) {
       result(closures())
     ]);
     return {accounts:people.map(person=>({...person,login:person.id})),units,history:history.map(serializeClose)};
+  }
+  if (route === 'team-efficiency') {
+    if (!admin) throw new Error('Acesso administrativo necessário.');
+    const month = new URLSearchParams(query).get('mes');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Selecione um mês válido.');
+    const first = month + '-01';
+    const next = new Date(first + 'T00:00:00Z');
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const end = next.toISOString().slice(0,10);
+    const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+    next.setUTCDate(0);
+    const last = today < end ? today : next.toISOString().slice(0,10);
+    const [people, units, closures] = await Promise.all([
+      result(client.from('colaboradoras').select('id,nome,unidade').order('nome')),
+      result(client.from('unidades').select('id,nome,meta_inicial')),
+      result(client.from('fechamentos').select('colaboradora,contatos,videos').eq('mes',first))
+    ]);
+    const byUnit = new Map(units.map(unit => [unit.id,unit]));
+    const byClosure = new Map(closures.map(row => [row.colaboradora,row]));
+    return Promise.all(people.map(async person => {
+      const closed = byClosure.get(person.id);
+      const [days, tasks] = await Promise.all([
+        closed ? [] : result(client.from('diarios').select('contatos,videos')
+          .eq('colaboradora',person.id).gte('dia',first).lt('dia',end)),
+        last < first ? [] : listAgenda(person.id,first,last).catch(() => null)
+      ]);
+      const unit = byUnit.get(person.unidade);
+      return {
+        id:person.id, nome:person.nome, unidade:unit?.nome, meta:unit?.meta_inicial,
+        contatos:closed?.contatos ?? (days.length ? days.reduce((sum, row) => sum + row.contatos,0) : null),
+        videos:closed?.videos ?? (days.length ? days.reduce((sum, row) => sum + row.videos,0) : null),
+        demandas:tasks?.length, concluidas:tasks?.filter(task => task.concluida).length
+      };
+    }));
   }
   if (route === 'agenda-create') {
     const account = await result(admin
