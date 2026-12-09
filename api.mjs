@@ -119,6 +119,14 @@ export async function api(path, body) {
     if (!admin && !account) throw new Error('Seu usuário ainda não está vinculado a uma colaboradora.');
     return {setup:false,me:{admin,nome:account?.nome || user.user_metadata?.nome || 'Administrador'}};
   }
+  if (route === 'profile-photo') {
+    return result(client.rpc('jow_profile_photo',{p_photo:body?.photo ?? null,p_save: Boolean(body)}));
+  }
+  if (route === 'ranking') {
+    const month = new URLSearchParams(query).get('mes');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Selecione um mês válido.');
+    return result(client.rpc('jow_monthly_ranking',{p_month:month + '-01'}));
+  }
   const closures = () => client.from('fechamentos').select('*,colaboradoras(nome)').order('mes',{ascending:false});
   if (route === 'team') {
     const [people,units,history] = await Promise.all([
