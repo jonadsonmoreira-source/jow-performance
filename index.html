@@ -201,13 +201,33 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 .pulse-label { display: block; font-size: .78rem; line-height: 1.35; }
 .pulse-score {
   display: block;
-  color: #dce9ff;
+  color: var(--pulse-accent, #dce9ff);
   font-size: clamp(1.8rem, 3.5vw, 2.65rem);
   line-height: 1.08;
   letter-spacing: -.06em;
   font-variant-numeric: tabular-nums;
 }
-.pulse-card[data-goal="true"] .pulse-score { color: #9df6d7; }
+.pulse-card[data-heat] { border-color: var(--pulse-border, var(--pulse-line)); }
+.pulse-card[data-heat="warming"] {
+  --pulse-accent: #e5d9ff;
+  --pulse-gradient: linear-gradient(90deg, #a892ff, #e3bcff);
+  --pulse-border: #b39bff50;
+}
+.pulse-card[data-heat="warm"] {
+  --pulse-accent: #ffe1a0;
+  --pulse-gradient: linear-gradient(90deg, #efac59, #ffe190);
+  --pulse-border: #f9ba6555;
+}
+.pulse-card[data-heat="hot"] {
+  --pulse-accent: #ffc6ad;
+  --pulse-gradient: linear-gradient(90deg, #ff875e, #ffc39e);
+  --pulse-border: #ff916d75;
+}
+.pulse-card[data-goal="true"] {
+  --pulse-accent: #9df6d7;
+  --pulse-gradient: linear-gradient(90deg, #58d8ae, #b3fbe1);
+  --pulse-border: #78e6bd60;
+}
 .pulse-track {
   height: 8px;
   margin: .7rem 0 .55rem;
@@ -219,11 +239,10 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
   height: 100%;
   width: var(--pulse-progress);
   border-radius: inherit;
-  background: linear-gradient(90deg, #7f9cff, #9ce9ff);
+  background: var(--pulse-gradient, linear-gradient(90deg, #7f9cff, #9ce9ff));
   transform-origin: left;
   animation: pulse-grow .75s cubic-bezier(.22,1,.36,1) var(--pulse-delay, 0ms) both;
 }
-.pulse-card[data-goal="true"] .pulse-fill { background: linear-gradient(90deg, #58d8ae, #b3fbe1); }
 .pulse-note { display: block; font-size: .8rem; overflow-wrap: anywhere; }
 .pulse-stats {
   display: grid;
@@ -718,13 +737,17 @@ async function loadEfficiency() {
     const contacts = node('div',undefined,'pulse-contacts');
     contacts.append(node('span','Contatos · primeira meta','pulse-label'));
     if (item.contatos != null && item.meta > 0) {
-      const achieved = item.contatos >= item.meta;
+      const progress = item.contatos / item.meta;
+      const achieved = progress >= 1;
       card.dataset.goal = String(achieved);
+      if (progress >= 0.9) card.dataset.heat = 'hot';
+      else if (progress >= 0.75) card.dataset.heat = 'warm';
+      else if (progress >= 0.5) card.dataset.heat = 'warming';
       contacts.append(node('strong',percentage(item.contatos,item.meta),'pulse-score'));
       const track = node('div',undefined,'pulse-track');
       track.setAttribute('aria-hidden','true');
       const fill = node('div',undefined,'pulse-fill');
-      fill.style.setProperty('--pulse-progress',Math.max(0,Math.min(100,item.contatos / item.meta * 100)) + '%');
+      fill.style.setProperty('--pulse-progress',Math.max(0,Math.min(100,progress * 100)) + '%');
       track.append(fill);
       contacts.append(track,node('span',item.contatos + ' de ' + item.meta + ' contatos','pulse-note'));
       const remaining = item.meta - item.contatos;
