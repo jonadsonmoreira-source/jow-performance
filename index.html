@@ -1249,7 +1249,7 @@ async function loadRanking() {
       item.dataset.self = String(row.propria);
       const label = node('div');
       label.append(node('strong',row.nome + (row.propria ? ' (você)' : '')),node('small',row.unidade,'muted'));
-      item.append(node('strong',row.position + 'º'),avatar(row.nome,row.foto),label,node('strong',percent.format(row.percentual / 100)));
+      item.append(node('strong',row.colocacao + 'º'),avatar(row.nome,row.foto),label,node('strong',percent.format(row.percentual / 100)));
       list.append(item);
     }
     region.replaceChildren(list.childElementCount ? list : node('p','Ainda não há contatos no ranking deste mês.','muted'));
