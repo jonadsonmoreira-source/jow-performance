@@ -442,10 +442,22 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 .jow-avatar { width:48px; height:48px; flex:none; display:grid; place-items:center; border-radius:50%; overflow:hidden; background:#e5edff; color:#1d3a73; font-weight:700; }
 .jow-avatar img { width:100%; height:100%; object-fit:cover; }
 .ranking { margin-bottom:16px; }
-.ranking-list { display:grid; gap:8px; padding:0; list-style:none; margin-bottom:0; }
-.ranking-list li { display:grid; grid-template-columns:2rem 48px minmax(0,1fr) auto; align-items:center; gap:10px; padding:8px; border:1px solid var(--line, #78839c); border-radius:12px; }
-.ranking-list li[data-self="true"] { border-color:var(--blue,#4265ba); }
-.ranking-list small { display:block; }
+.ranking-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; padding:0; list-style:none; margin-bottom:0; }
+.ranking-list li, .pulse-card[data-place] { --rank-accent:var(--blue,#4265ba); }
+.ranking-list li { padding:16px; border:1px solid var(--line,#78839c); border-radius:16px; }
+.ranking-list [data-place="1"], .pulse-card[data-place="1"] { --rank-accent:#a66b12; }
+body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
+.ranking-list [data-place="1"], .ranking-list [data-self="true"], .pulse-card[data-place="1"] { border-color:color-mix(in srgb,var(--rank-accent) 55%,var(--line)); }
+.rank-heading { display:flex; align-items:center; gap:12px; min-width:0; }
+.rank-heading .jow-avatar { position:relative; width:56px; height:56px; border:2px solid color-mix(in srgb,var(--rank-accent) 55%,transparent); }
+.rank-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.rank-name small, .rank-person { display:block; }
+.rank-place { display:inline-block; color:var(--rank-accent); font-weight:700; font-size:.78rem; }
+.rank-summary { margin-block:12px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+.rank-summary strong { color:var(--rank-accent); font-size:clamp(1.55rem,3vw,2.1rem); line-height:1.1; }
+.pulse-card[data-place] .pulse-score { font-size:clamp(1.15rem,2vw,1.5rem); }
+.rank-note { margin:0; line-height:1.45; }
+.rank-counts { display:block; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -491,7 +503,7 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 <section id="admin" hidden>
 <section class="panel admin-history team-pulse" aria-labelledby="teamPulseTitle">
 <h2 id="teamPulseTitle">Eficiência da equipe <span id="teamPulseMonth" class="pulse-month"></span></h2>
-<p class="pulse-caption">Progresso do mês selecionado. A agenda considera as demandas com data até hoje.</p>
+<p class="pulse-caption">Contatos e vídeos publicados valem 50% cada na nota. A agenda mostra as demandas até hoje.</p>
 <div id="teamEfficiency" aria-live="polite"></div>
 </section>
 <div class="panel admin-history"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
@@ -565,7 +577,7 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=divergencias-videos';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=painel-eficiencia-3';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -1031,9 +1043,12 @@ async function loadEfficiency() {
     : '';
   region.replaceChildren(node('p', selectedMonth ? 'Carregando indicadores…' : 'Selecione um mês para consultar os indicadores.', 'pulse-note'));
   if (!selectedMonth) return;
-  let rows;
+  let rows, ranking;
   try {
-    rows = await api('team-efficiency?mes=' + selectedMonth);
+    [rows, ranking] = await Promise.all([
+      api('team-efficiency?mes=' + selectedMonth),
+      api('ranking?mes=' + selectedMonth).then(validEfficiencyRows).catch(() => null)
+    ]);
   } catch {
     if (request === efficiencyLoadId) region.replaceChildren(node('p','Não foi possível carregar os indicadores.', 'pulse-note'));
     return;
@@ -1045,11 +1060,23 @@ async function loadEfficiency() {
   }
   const percentage = (value, target) => (value / target).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1});
   const grid = node('div',undefined,'pulse-grid');
+  const personKey = item => JSON.stringify([item.nome,item.unidade]);
+  const scores = new Map((ranking ?? []).map(row => [personKey(row),row]));
+  const scoreOf = item => scores.get(personKey(item));
+  rows.sort((a,b) => (scoreOf(a)?.colocacao ?? Infinity) - (scoreOf(b)?.colocacao ?? Infinity)
+    || a.nome.localeCompare(b.nome,'pt-BR'));
   for (const [index,item] of rows.entries()) {
     const card = node('article',undefined,'pulse-card');
     card.style.setProperty('--pulse-delay',Math.min(index,5) * 55 + 'ms');
-    card.append(node('h3',item.nome));
-    if (item.unidade) card.append(node('span',item.unidade,'pulse-unit'));
+    const score = scoreOf(item);
+    if (score) {
+      card.dataset.place = String(score.colocacao);
+      appendEfficiencySummary(card,score);
+    } else {
+      card.append(node('h3',item.nome));
+      if (item.unidade) card.append(node('span',item.unidade,'pulse-unit'));
+      if (ranking) card.append(node('p','Sem resultado no ranking deste mês.','pulse-note'));
+    }
 
     const contacts = node('div',undefined,'pulse-contacts');
     contacts.append(node('span','Contatos · primeira meta','pulse-label'));
@@ -1078,6 +1105,7 @@ async function loadEfficiency() {
     const stats = node('div',undefined,'pulse-stats');
     const videos = node('div');
     videos.append(node('span','Vídeos publicados','pulse-label'),node('strong',item.videos ?? '—'));
+    if (score) videos.append(node('span',score.videos + ' de ' + score.meta_videos + ' na meta','pulse-note'));
     if (item.videos != null) videos.append(node('span',
       item.fechamentoAprovado ? 'Fechamento aprovado' : 'Lançamentos diários','pulse-note'));
     const jowflix = node('div');
@@ -1121,6 +1149,7 @@ async function loadEfficiency() {
     grid.append(card);
   }
   region.replaceChildren(grid);
+  if (!ranking) region.prepend(node('p','Classificação temporariamente indisponível.','pulse-note'));
 }
 async function loadTeam() {
   const last = person.value;
@@ -1231,33 +1260,53 @@ async function changeProfilePhoto(file) {
   }
 }
 
+const efficiencyPercent = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
+const efficiencyHighlights = {
+  contatos:'Contatos puxaram a nota',
+  videos:'Vídeos puxaram a nota',
+  equilibrio:'Contatos e vídeos contribuíram por igual'
+};
+function validEfficiencyRows(rows) {
+  const metrics = ['colocacao','percentual','contatos','meta_contatos','videos','meta_videos'];
+  if (!Array.isArray(rows) || rows.some(row =>
+    !Object.hasOwn(efficiencyHighlights,row.destaque)
+    || metrics.some(key => row[key] == null || !Number.isFinite(Number(row[key]))))) {
+    throw new Error('Dados do ranking indisponíveis.');
+  }
+  return rows;
+}
+
+function appendEfficiencySummary(card,row) {
+  const heading = node('div',undefined,'rank-heading');
+  const identity = node('div',undefined,'rank-name');
+  identity.append(node('span',row.colocacao + 'º lugar','rank-place'),
+    node('strong',row.nome + (row.propria ? ' (você)' : ''),'rank-person'),
+    node('small',row.unidade,'muted'));
+  heading.append(avatar(row.nome,row.foto),identity);
+  const summary = node('div',undefined,'rank-summary');
+  summary.append(node('strong',efficiencyPercent.format(row.percentual / 100)),node('span','de eficiência','muted'));
+  card.append(heading,summary,node('p',efficiencyHighlights[row.destaque],'rank-note'));
+}
+
 async function loadRanking() {
   const request = ++rankingRequest;
   const account = current;
   const selected = month.value;
   const region = el('rankingResults');
-  el('ranking').hidden = !account || !selected;
-  if (!account || !selected) return;
+  el('ranking').hidden = !account || account.admin || !selected;
+  if (el('ranking').hidden) return;
   region.textContent = 'Carregando ranking…';
   try {
-    const rows = await api('ranking?mes=' + selected);
+    const rows = validEfficiencyRows(await api('ranking?mes=' + selected));
     if (request !== rankingRequest || current !== account || month.value !== selected) return;
     const list = node('ol', undefined, 'ranking-list');
-    const percent = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
     for (const row of rows) {
       const item = node('li');
       item.dataset.self = String(row.propria);
-      const label = node('div');
-      label.append(node('strong',row.nome + (row.propria ? ' (você)' : '')),node('small',row.unidade,'muted'));
-      const contacts = row.contatos + ' de ' + row.meta_contatos + ' contatos';
-      const videos = row.videos + ' de ' + row.meta_videos + ' vídeos';
-      const highlight = {
-        contatos:'Contatos puxaram a nota',
-        videos:'Vídeos puxaram a nota',
-        equilibrio:'Contatos e vídeos contribuíram por igual'
-      }[row.destaque];
-      label.append(node('small',highlight + ' · ' + contacts + ' · ' + videos,'muted'));
-      item.append(node('strong',row.colocacao + 'º'),avatar(row.nome,row.foto),label,node('strong',percent.format(row.percentual / 100)));
+      item.dataset.place = String(row.colocacao);
+      appendEfficiencySummary(item,row);
+      item.append(node('small',row.contatos + ' de ' + row.meta_contatos + ' contatos · '
+        + row.videos + ' de ' + row.meta_videos + ' vídeos','rank-counts muted'));
       list.append(item);
     }
     region.replaceChildren(list.childElementCount ? list : node('p','Ainda não há contatos ou vídeos publicados no ranking deste mês.','muted'));
