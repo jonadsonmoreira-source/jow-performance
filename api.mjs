@@ -130,7 +130,7 @@ export async function api(path, body) {
   const closures = () => client.from('fechamentos').select('*,colaboradoras(nome)').order('mes',{ascending:false});
   if (route === 'team') {
     const [people,units,history] = await Promise.all([
-      result(client.from('colaboradoras').select('id,nome').order('nome')),
+      result(client.from('colaboradoras').select('id,nome,unidade').order('nome')),
       result(client.from('unidades').select('*').order('nome')),
       result(closures())
     ]);

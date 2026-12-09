@@ -577,7 +577,7 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=painel-eficiencia-3';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=ranking-no-perfil-1';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -1154,7 +1154,13 @@ async function loadEfficiency() {
 async function loadTeam() {
   const last = person.value;
   const team = await api('team');
-  person.replaceChildren(option('Selecione uma colaboradora',''), ...team.accounts.map(account=>option(account.nome,account.login)));
+  const units = new Map(team.units.map(unit => [unit.id,unit.nome]));
+  const options = team.accounts.map(account => {
+    const entry = option(account.nome,account.login);
+    entry.dataset.unit = units.get(account.unidade) ?? '';
+    return entry;
+  });
+  person.replaceChildren(option('Selecione uma colaboradora',''), ...options);
   if (team.accounts.some(account => account.login === last)) person.value = last;
   showHistory('adminHistory',team.history);
 }
@@ -1180,6 +1186,7 @@ function updateAdminView() {
 }
 async function loadSelectedProfile() {
   updateAdminView();
+  void loadRanking();
   const individual = Boolean(current?.admin && person.value && month.value);
   if (current?.admin) el('detail').hidden = true;
   el('profileLoading').hidden = !individual;
@@ -1293,16 +1300,19 @@ async function loadRanking() {
   const account = current;
   const selected = month.value;
   const region = el('rankingResults');
-  el('ranking').hidden = !account || account.admin || !selected;
+  const preview = account?.admin ? person.selectedOptions[0] : null;
+  el('ranking').hidden = !account || !selected || (account.admin && !preview?.value);
   if (el('ranking').hidden) return;
   region.textContent = 'Carregando ranking…';
   try {
-    const rows = validEfficiencyRows(await api('ranking?mes=' + selected));
+    const ranking = validEfficiencyRows(await api('ranking?mes=' + selected));
     if (request !== rankingRequest || current !== account || month.value !== selected) return;
+    const isPreviewProfile = row => preview && row.nome === preview.text && row.unidade === preview.dataset.unit;
+    const rows = preview ? ranking.filter(row => row.colocacao <= 3 || isPreviewProfile(row)) : ranking;
     const list = node('ol', undefined, 'ranking-list');
     for (const row of rows) {
       const item = node('li');
-      item.dataset.self = String(row.propria);
+      item.dataset.self = String(row.propria || Boolean(isPreviewProfile(row)));
       item.dataset.place = String(row.colocacao);
       appendEfficiencySummary(item,row);
       item.append(node('small',row.contatos + ' de ' + row.meta_contatos + ' contatos · '
@@ -1359,7 +1369,7 @@ async function init() {
       if (current === me && photoRequest === photoVersion) el('photoStatus').textContent = 'Não foi possível carregar sua foto.';
     });
   }
-  void loadRanking();
+  if (!me) void loadRanking();
   document.body.classList.toggle('jow-admin',Boolean(me?.admin));
   el('detail').hidden = true;
   el('auth').hidden = Boolean(me);
@@ -1435,8 +1445,7 @@ el('backToTeam').onclick = () => {
 };
 month.onchange = handle(async () => {
   agendaDay = null;
-  void loadRanking();
-  await Promise.all([loadSelectedProfile(), current.admin ? loadEfficiency() : null]);
+  await Promise.all([loadSelectedProfile(), current.admin && !person.value ? loadEfficiency() : null]);
 });
 el('logout').onclick = handle(async () => {agendaDay=null;pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
 fields('dayForm').dia.addEventListener('input', () => { el('daySaveStatus').textContent = ''; });
