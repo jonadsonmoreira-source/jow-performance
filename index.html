@@ -75,7 +75,7 @@ header :focus-visible { outline-color: #a5c2ff; }
 .calendar small { text-align: center; font-weight: 700; }
 .day { padding: 3px; font-size: .9rem; min-width: 0; }
 .day.saved { background: #e1ebff; border-color: #8eabe8; color: #183f96; }
-.day[aria-current=true] { background: var(--blue); color: #fff; border-color: var(--blue); }
+.day[aria-pressed=true] { outline: 2px solid var(--blue); outline-offset: 1px; }
 .table { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .89rem; }
 td, th { padding: 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
@@ -124,7 +124,13 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 .metric.gain { background: #fff8e7; border-color: #e7cc91; border-top-color: #a97011; }
 .metric.gain strong { color: #754707; }
 .contact-stage { display: block; margin-bottom: 6px; color: #28644d; font-size: .8rem; font-weight: 750; }
-.day.planned::after { content: ''; display: block; width: 5px; height: 5px; margin: 2px auto 0; border-radius: 50%; background: currentColor; }
+.day.pending, .calendar-key .pending { background: #fff1cf; border-color: #e0bc60; color: #704608; }
+.day.done, .calendar-key .done { background: #e0f3e9; border-color: #8fc7a7; color: #20593d; }
+.calendar-key .saved { background: #e1ebff; border-color: #8eabe8; color: #183f96; }
+.day.saved.pending, .day.saved.done { box-shadow: inset 0 -3px #7698e0; }
+.calendar-key { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.calendar-key span { border: 1px solid; border-radius: 6px; padding: 2px 6px; font-size: .8rem; }
+.agenda-list { max-height: 24rem; overflow: auto; }
 .agenda-list { padding-left: 1.2rem; }
 .agenda-list li { margin-block: 10px; overflow-wrap: anywhere; }
 .agenda-list button { margin-top: 5px; }
@@ -162,11 +168,13 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 </section>
 <section id="metrics" class="grid" aria-label="Indicadores do mês"></section>
 <div class="dashboard-row">
-<section class="panel"><h2>Calendário e agenda</h2><p class="muted">Os dias em azul têm lançamento salvo. O ponto indica uma demanda agendada.</p><div id="calendar" class="calendar"></div></section>
+<section class="panel"><h2>Calendário e agenda</h2><div class="calendar-key" aria-label="Legenda do calendário"><span class="saved">Lançamento salvo</span><span class="pending">Demanda pendente</span><span class="done">Demandas concluídas</span></div><div id="calendar" class="calendar"></div></section>
 <section class="panel" aria-labelledby="agendaTitle">
-<h2 id="agendaTitle">Demandas do dia</h2>
+<h2 id="agendaTitle">Todas as demandas</h2>
+<button id="showAllAgenda" type="button" class="secondary actions" hidden>Ver todas as demandas</button>
 <div id="agendaList"></div>
 <form id="agendaForm" class="fields">
+<label>Data<input name="dia" type="date" required></label>
 <label>Demanda<input name="titulo" required maxlength="120"></label>
 <label>Horário (opcional)<input name="horario" type="time"></label>
 <label>Observação (opcional)<input name="observacao" maxlength="1000"></label>
@@ -307,10 +315,10 @@ function showHistory(target, rows) {
   }
   region.append(table);
 }
+let agendaDay = null;
 function setDay(day) {
   el('daySaveStatus').textContent = '';
   selectedDay = day;
-  showAgenda(day);
   if (!uploading) fields('uploadForm').dia.value = day;
   const form = fields('dayForm');
   const record = model.days.find(row => row.dia === day);
@@ -318,11 +326,13 @@ function setDay(day) {
   form.contatos.value = record?.contatos ?? '';
   form.videos.value = record?.videos ?? '';
   for (const button of el('calendar').querySelectorAll('button')) {
-    button.setAttribute('aria-current',String(button.dataset.day === day));
+    button.setAttribute('aria-pressed',String(button.dataset.day === agendaDay));
   }
 }
-function showAgenda(day) {
-  el('agendaTitle').textContent = 'Demandas de ' + day.slice(8) + '/' + day.slice(5,7);
+function showAgenda() {
+  const day = agendaDay;
+  el('showAllAgenda').hidden = !day;
+  el('agendaTitle').textContent = day ? 'Demandas de ' + day.slice(8) + '/' + day.slice(5,7) : 'Todas as demandas';
   const region = el('agendaList');
   const form = el('agendaForm');
   form.hidden = !model.agenda;
@@ -331,9 +341,9 @@ function showAgenda(day) {
     return;
   }
   const list = node('ul',undefined,'agenda-list');
-  for (const task of model.agenda.filter(item => item.dia === day)) {
+  for (const task of model.agenda.filter(item => !day || item.dia === day)) {
     const item = node('li');
-    item.append(node('strong',(task.horario ? task.horario.slice(0,5) + ' · ' : '') + task.titulo),
+    item.append(node('strong',(!day ? task.dia.split('-').reverse().join('/') + ' · ' : '') + (task.horario ? task.horario.slice(0,5) + ' · ' : '') + task.titulo),
       node('div',task.concluida ? 'Concluída' : 'Agendada','muted'));
     if (task.observacao) item.append(node('div',task.observacao));
     const button = node('button',task.concluida ? 'Reabrir demanda' : 'Marcar como concluída','secondary');
@@ -348,7 +358,7 @@ function showAgenda(day) {
     item.append(button);
     list.append(item);
   }
-  region.replaceChildren(list.children.length ? list : node('p','Nenhuma demanda para esta data.','muted'));
+  region.replaceChildren(list.children.length ? list : node('p',day ? 'Nenhuma demanda para esta data.' : 'Nenhuma demanda cadastrada.','muted'));
 }
 function metric(label,value,note, progress) {
   const card = node('div',undefined,'panel metric');
@@ -463,17 +473,27 @@ async function loadDashboard() {
   showVideoWeeks(days, first, length, currentDay);
   showContactDays(days, month.value, length);
   const saved = new Set(days.map(row => row.dia));
-  const planned = new Set((model.agenda ?? []).map(row => row.dia));
+  const planned = new Map();
+  for (const task of model.agenda ?? []) {
+    planned.set(task.dia, !task.concluida || planned.get(task.dia) === 'pending' ? 'pending' : 'done');
+  }
   for (let day=1;day<=length;day++) {
     const date = month.value + '-' + String(day).padStart(2,'0');
     const button = node('button',day,saved.has(date) ? 'day saved' : 'day');
     button.dataset.day = date;
     button.setAttribute('aria-label', date + (saved.has(date) ? ' · lançado' : ' · sem lançamento'));
     button.title = saved.has(date) ? days.find(row => row.dia === date).contatos + ' contatos · ' + days.find(row => row.dia === date).videos + ' vídeos' : 'Sem lançamento';
-    button.onclick = () => setDay(date);
+    button.onclick = () => {
+      agendaDay = date;
+      fields('agendaForm').dia.value = date;
+      setDay(date);
+      showAgenda();
+    };
     if (planned.has(date)) {
-      button.classList.add('planned');
-      button.setAttribute('aria-label',button.getAttribute('aria-label') + ' · com demanda agendada');
+      const stage = planned.get(date);
+      button.classList.add(stage);
+      button.setAttribute('aria-label',button.getAttribute('aria-label') +
+        (stage === 'pending' ? ' · com demanda pendente' : ' · demandas concluídas'));
     }
     calendar.append(button);
   }
@@ -482,7 +502,10 @@ async function loadDashboard() {
   el('entryTitle').textContent = readOnly ? 'Consultar lançamento diário' : 'Lançamento diário';
   el('saveDay').hidden = readOnly;
   for (const name of ['dia','contatos','videos']) fields('dayForm')[name].disabled = readOnly;
+  if (agendaDay && !agendaDay.startsWith(month.value + '-')) agendaDay = null;
   setDay(selectedDay.startsWith(month.value + '-') ? selectedDay : month.value + '-01');
+  fields('agendaForm').dia.value = agendaDay || selectedDay;
+  showAgenda();
   el('feedback').replaceChildren(...(feedback.length ? feedback.map(item=>node('p',item.texto)) : [node('p','Nenhum feedback neste mês.','muted')]));
   el('feedbackForm').hidden = !current.admin;
   el('close').hidden = !current.admin || Boolean(closed) || !days.length;
@@ -573,14 +596,22 @@ el('agendaForm').onsubmit = handle(async () => {
   if (button.disabled) return;
   button.disabled = true;
   try {
-    await api('agenda-create',{...Object.fromEntries(new FormData(form)),dia:selectedDay,login:person.value});
+    await api('agenda-create',{...Object.fromEntries(new FormData(form)),login:person.value});
     form.reset();
     await loadDashboard();
     status('Demanda agendada.');
   } finally { button.disabled = false; }
 });
-month.onchange = person.onchange = handle(loadDashboard);
-el('logout').onclick = handle(async () => {pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
+el('showAllAgenda').onclick = () => {
+  agendaDay = null;
+  setDay(selectedDay);
+  showAgenda();
+};
+month.onchange = person.onchange = handle(async () => {
+  agendaDay = null;
+  await loadDashboard();
+});
+el('logout').onclick = handle(async () => {agendaDay=null;pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
 fields('dayForm').dia.addEventListener('input', () => { el('daySaveStatus').textContent = ''; });
 el('dayForm').onsubmit = handle(async () => {
   const form = fields('dayForm');
