@@ -794,12 +794,19 @@ async function loadDashboard() {
       remaining ? 'Ao chegar a ' + target + ' contatos' : 'Aguardando fechamento');
   gainCard.classList.add('gain');
   if (closed) gainCard.append(node('small', 'Ajuda de imagem: ' + money(closed.ajuda_imagem), 'goal-detail'));
+  const videoCard = metric('Vídeos publicados', closed || days.length ? videos : '—',
+    closed ? money(closed.bonus_videos) + ' em bonificação' : 'Metas semanais de 2 e 3 vídeos');
+  const sentCount = node('small',undefined,'goal-detail');
+  sentCount.id = 'sentVideoCount';
+  sentCount.setAttribute('aria-live','polite');
+  videoCard.append(sentCount);
   el('metrics').replaceChildren(
     contactCard,
-    metric('Vídeos', closed || days.length ? videos : '—', closed ? money(closed.bonus_videos) + ' em bonificação' : 'Metas semanais de 2 e 3 vídeos'),
+    videoCard,
     metric('Comentários', closed ? (closed.comentarios_em_dia ? 'Em dia' : 'Pendentes') : 'Aguardando conferência',closed ? money(closed.bonus_comentarios) + ' em bonificação' : 'A gestão confere os comentários pela Meta'),
     gainCard
   );
+  updateSentVideoCount(model.files?.length ?? 0);
   const calendar = el('calendar');
   calendar.replaceChildren(...['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(label => node('small',label)));
   const [year, index] = month.value.split('-').map(Number);
@@ -853,6 +860,10 @@ async function loadDashboard() {
   closeContacts.readOnly = bonus !== null;
   showHistory('history',history);
   el('detail').hidden = false;
+}
+function updateSentVideoCount(count) {
+  const label = count === 1 ? ' vídeo no JowFlix' : ' vídeos no JowFlix';
+  el('sentVideoCount').textContent = count + label;
 }
 function showDriveFiles(files) {
   const region = el('driveFiles');
@@ -934,6 +945,7 @@ function showDriveFiles(files) {
           item.remove();
           if (region.contains(list)) {
             model.files = model.files.filter(video => video.id !== file.id);
+            updateSentVideoCount(model.files.length);
             nav.hidden = list.children.length < 2;
             if (!list.children.length) showDriveFiles([]);
           }
@@ -1249,21 +1261,51 @@ el('uploadForm').onsubmit = async event => {
     for(const control of [month,person,el('logout'),form.dia,form.arquivo,el('uploadButton')]) control.disabled=true;
     progress.hidden=false;
     message.textContent='Preparando envio…';
-    if(!pendingUpload.session) pendingUpload.session=await api('drive',{action:'start',dia,name:file.name,size:file.size,mime,colaboradora:person.value});
+    if (!pendingUpload.session) {
+      const request = {action:'start',dia,name:file.name,size:file.size,mime,colaboradora:person.value};
+      let session = await api('drive',request);
+      if (session.duplicate) {
+        if (!confirm('Já existe um vídeo com o mesmo nome, data e tamanho no JowFlix. Enviar outra cópia?')) {
+          message.textContent = 'O envio anterior já está no JowFlix.';
+          return;
+        }
+        session = await api('drive',{...request,allowDuplicate:true});
+      }
+      pendingUpload.session = session;
+    }
     const uploadSession = pendingUpload.session;
-    await uploadChunks(file,uploadSession,bytes=>{
-      progress.value=Math.min(100,Math.round(bytes/file.size*100));
-      message.textContent='Enviando '+file.name+' — '+progress.value+'%';
-    }, (_url,chunk,range) => api('drive-chunk',{ticket:uploadSession.ticket,chunk,range}));
-    message.textContent='Arquivo enviado. Confirmando no painel…';
-    await api('drive',{action:'complete',fileId:pendingUpload.session.fileId,colaboradora:person.value});
+    const complete = () => api('drive',{action:'complete',fileId:uploadSession.fileId,colaboradora:person.value});
+    let confirmed = false;
+    try {
+      await uploadChunks(file,uploadSession,bytes=>{
+        progress.value=Math.min(100,Math.round(bytes/file.size*100));
+        message.textContent='Enviando '+file.name+' — '+progress.value+'%';
+      }, (_url,chunk,range) => api('drive-chunk',{ticket:uploadSession.ticket,chunk,range}));
+    } catch (error) {
+      if (!uploadSession.started) throw error;
+      message.textContent = 'Verificando se o Drive já recebeu o vídeo…';
+      try {
+        await complete();
+        confirmed = true;
+      } catch {
+        throw error;
+      }
+    }
+    if (!confirmed) {
+      message.textContent='Arquivo enviado. Confirmando no painel…';
+      await complete();
+    }
     const image = await pendingUpload.thumbnail;
     if (image) await api('video-thumbnail',{id:uploadSession.fileId,image}).catch(() => {});
     pendingUpload=null;
     form.arquivo.value='';
     month.value=dia.slice(0,7);
-    await loadDashboard();
     message.textContent='Vídeo salvo no Drive e registrado no painel.';
+    try {
+      await loadDashboard();
+    } catch {
+      message.textContent='Vídeo salvo no Drive. Atualize a página para recarregar o JowFlix.';
+    }
     el('uploadButton').textContent='Enviar vídeo';
   } catch(error) {
     message.textContent=error.message;
