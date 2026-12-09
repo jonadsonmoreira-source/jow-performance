@@ -266,7 +266,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
   .pulse-card, .pulse-fill { animation: none; }
 }
 
-body.jow-admin {
+body.jow-admin, body[data-theme="dark"] {
   --admin-canvas: #0d0d11;
   --admin-surface: #19191f;
   --admin-line: #34343e;
@@ -359,7 +359,7 @@ body.jow-admin {
 .admin-controls { align-items: end; }
 .jow-admin .admin-controls { width: min(100%, 390px); }
 .admin-controls label { flex: 1 1 150px; }
-.jow-admin {
+.jow-admin, body[data-theme="dark"] {
   --bg: var(--admin-canvas); --panel: var(--admin-surface); --line: var(--admin-line);
   --text: var(--admin-ink); --muted: var(--admin-muted); --blue: var(--admin-accent);
   --admin-input: #23232b; --admin-button: #694bd0; --admin-header: #101014;
@@ -376,21 +376,24 @@ body.jow-admin[data-theme="light"] {
   --admin-track: #e4dfef; --admin-notice: #873a16;
   color-scheme: light;
 }
-.jow-admin > header { background: var(--admin-header); }
+.jow-admin > header, body[data-theme="dark"] > header { background: var(--admin-header); }
 .jow-admin #app { font-family: Poppins, system-ui, sans-serif; }
-.jow-admin :is(#logout,#themeToggle,#backToTeam) {
+:is(.jow-admin,body[data-theme="dark"]) :is(#logout,#themeToggle,#backToTeam) {
   background: var(--admin-input); color: var(--text); border-color: var(--line); border-radius: 999px;
 }
-.jow-admin :is(#month,#person) { color-scheme: inherit; background: var(--admin-input); border-color: var(--line); }
+:is(.jow-admin,body[data-theme="dark"]) :is(#month,#person) { color-scheme: inherit; background: var(--admin-input); border-color: var(--line); }
 .jow-admin #detail .panel { border-radius: 22px; box-shadow: none; }
-.jow-admin #detail :is(input,select,textarea,th,.agenda-list,button.secondary,.day:not(.saved,.pending,.done)) {
+:is(.jow-admin,body[data-theme="dark"]) #detail :is(input,select,textarea,th,.agenda-list,button.secondary,.day:not(.saved,.pending,.done)) {
   background: var(--admin-input); border-color: var(--line);
 }
-.jow-admin #detail button:not(.secondary,.day) { background: var(--admin-button); }
-.jow-admin #detail a, .jow-admin #detail summary { color: var(--admin-accent); }
+:is(.jow-admin,body[data-theme="dark"]) #detail button:not(.secondary,.day) { background: var(--admin-button); }
+:is(.jow-admin,body[data-theme="dark"]) #detail :is(a,summary) { color: var(--admin-accent); }
 .jow-admin #detail a { overflow-wrap: anywhere; }
 .jow-admin #admin th { background: var(--admin-input); }
-.jow-admin .notice { color: var(--admin-notice); }
+.jow-admin .notice, body[data-theme="dark"] .notice,
+body[data-theme="dark"] .day-save-status[data-error="true"] { color: var(--admin-notice); }
+body[data-theme="dark"] .day-save-status:not([data-error="true"]) { color: #99e6c5; }
+body:not(.jow-admin) #themeToggle { border-radius: 999px; }
 .jow-admin #admin > .team-pulse { background: radial-gradient(ellipse at 100% 0%,var(--admin-glow),transparent 58%),var(--admin-pulse); }
 .jow-admin .pulse-card { background: var(--admin-card); }
 .jow-admin .pulse-track { background: var(--admin-track); }
@@ -398,11 +401,11 @@ body.jow-admin[data-theme="light"] {
 .jow-admin[data-theme="light"] .pulse-card[data-heat="warm"] .pulse-score { color: #855204; }
 .jow-admin[data-theme="light"] .pulse-card[data-heat="hot"] .pulse-score { color: #a03e21; }
 .jow-admin[data-theme="light"] .pulse-card[data-goal="true"] .pulse-score { color: #176347; }
-.jow-admin:not([data-theme="light"]) #detail .metric.gain { background: #292217; border-color: #735a34; }
-.jow-admin:not([data-theme="light"]) #detail .metric.gain strong { color: #ffda99; }
-.jow-admin:not([data-theme="light"]) #detail .contact-stage { color: #99e6c5; }
+body[data-theme="dark"] #detail .metric.gain { background: #292217; border-color: #735a34; }
+body[data-theme="dark"] #detail .metric.gain strong { color: #ffda99; }
+body[data-theme="dark"] #detail .contact-stage { color: #99e6c5; }
 .jow-admin #detail .agenda-actions .agenda-delete { color: #b9423c; }
-.jow-admin:not([data-theme="light"]) #detail .agenda-actions .agenda-delete { color: #ffb0aa; }
+body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa; }
 .jow-admin #detail :focus-visible, .jow-admin #themeToggle:focus-visible { outline-color: var(--admin-accent); }
 #videoUpload summary { margin-block: 12px; cursor: pointer; font-weight: 600; }
 @media (max-width:660px) {
@@ -1105,20 +1108,19 @@ async function loadTeam() {
   if (team.accounts.some(account => account.login === last)) person.value = last;
   showHistory('adminHistory',team.history);
 }
-function applyAdminTheme(theme) {
+function applyTheme(theme) {
   document.body.dataset.theme = theme;
   el('themeToggle').textContent = theme === 'light' ? 'Tema escuro' : 'Tema claro';
 }
 el('themeToggle').onclick = () => {
   const theme = document.body.dataset.theme === 'light' ? 'dark' : 'light';
-  applyAdminTheme(theme);
-  try { localStorage.setItem('jow-admin-theme',theme); } catch {}
+  applyTheme(theme);
+  try { localStorage.setItem(current.admin ? 'jow-admin-theme' : 'jow-team-theme',theme); } catch {}
 };
 function updateAdminView() {
   const admin = Boolean(current?.admin);
   const individual = admin && Boolean(person.value);
   el('personControl').hidden = !admin;
-  el('themeToggle').hidden = !admin;
   el('admin').hidden = !admin || individual;
   el('backToTeam').hidden = !individual;
   if (admin) {
@@ -1164,6 +1166,15 @@ async function init() {
   el('auth').hidden = Boolean(me);
   el('app').hidden = !me;
   el('logout').hidden = !me;
+  el('themeToggle').hidden = !me;
+  let theme = me?.admin ? 'dark' : 'light';
+  if (me) {
+    try {
+      const saved = localStorage.getItem(me.admin ? 'jow-admin-theme' : 'jow-team-theme');
+      if (saved === 'light' || saved === 'dark') theme = saved;
+    } catch {}
+  }
+  applyTheme(theme);
   el('nameField').hidden = !setup;
   fields('authForm').nome.required = setup;
   fields('authForm').senha.autocomplete = setup ? 'new-password' : 'current-password';
@@ -1187,9 +1198,6 @@ async function init() {
   el('videoUpload').open = !me.admin;
   el('videoUploadLabel').hidden = !me.admin;
   if (me.admin) {
-    let theme = 'dark';
-    try { if (localStorage.getItem('jow-admin-theme') === 'light') theme = 'light'; } catch {}
-    applyAdminTheme(theme);
     await Promise.all([loadTeam(), loadEfficiency()]);
   }
   await loadSelectedProfile();
