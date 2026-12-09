@@ -185,6 +185,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 <div class="panel"><h2>Acessos da equipe</h2><p class="muted">Os acessos são provisionados pela administração.</p></div>
 
 <div class="panel"><label>Consultar colaboradora<select id="person"></select></label></div>
+<div class="panel admin-history"><h2>Eficiência da equipe</h2><p class="muted">No mês selecionado, acompanhe a primeira meta de contatos, os vídeos publicados e as demandas com data até hoje.</p><div id="teamEfficiency" class="table" aria-live="polite"></div></div>
 <div class="panel admin-history"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
 </section>
 <div id="detail" hidden>
@@ -254,7 +255,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 </section>
 </main>
 <script type="module">
-import { api, firstAccess } from './api.mjs?v=agenda-exclusao';
+import { api, firstAccess } from './api.mjs?v=eficiencia-equipe';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -383,7 +384,7 @@ function showAgenda() {
       button.disabled = true;
       try {
         await api('agenda-status',{id:task.id,concluida:!task.concluida});
-        await loadDashboard();
+        await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
       } finally { button.disabled = false; }
     });
     const actions = node('div',undefined,'agenda-actions');
@@ -397,7 +398,7 @@ function showAgenda() {
       button.disabled = true;
       try {
         await api('agenda-delete',{id:task.id});
-        await loadDashboard();
+        await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
         status('Demanda excluída.');
       } finally {
         remove.disabled = false;
@@ -598,6 +599,58 @@ function showDriveFiles(files) {
   }
   region.append(list);
 }
+let efficiencyLoadId = 0;
+async function loadEfficiency() {
+  const region = el('teamEfficiency');
+  const request = ++efficiencyLoadId;
+  const selectedMonth = month.value;
+  region.replaceChildren(node('p', selectedMonth ? 'Carregando indicadores…' : 'Selecione um mês para consultar os indicadores.', 'muted'));
+  if (!selectedMonth) return;
+  let rows;
+  try {
+    rows = await api('team-efficiency?mes=' + selectedMonth);
+  } catch {
+    if (request === efficiencyLoadId) region.replaceChildren(node('p','Não foi possível carregar os indicadores.','muted'));
+    return;
+  }
+  if (request !== efficiencyLoadId || selectedMonth !== month.value || !current?.admin) return;
+  if (!rows.length) {
+    region.replaceChildren(node('p','Nenhuma colaboradora cadastrada.','muted'));
+    return;
+  }
+  const percentage = (value, target) => (value / target).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1});
+  const table = node('table');
+  const header = table.createTHead().insertRow();
+  for (const heading of ['Colaboradora','Contatos · primeira meta','Vídeos publicados','Demandas concluídas']) {
+    const cell = node('th',heading);
+    cell.scope = 'col';
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const item of rows) {
+    const row = body.insertRow();
+    const identity = row.insertCell();
+    identity.append(node('strong',item.nome));
+    if (item.unidade) identity.append(node('div',item.unidade,'muted'));
+    const contacts = row.insertCell();
+    if (item.contatos != null && item.meta > 0) {
+      contacts.append(node('strong',percentage(item.contatos,item.meta)));
+      contacts.append(node('div',item.contatos + ' de ' + item.meta + ' contatos','muted'));
+      contacts.append(node('div',item.contatos >= item.meta ? 'Primeira meta atingida' : 'Faltam ' + (item.meta - item.contatos) + ' para a primeira meta','muted'));
+    } else {
+      contacts.textContent = item.contatos == null ? 'Sem lançamentos' : item.contatos + ' contatos';
+    }
+    row.insertCell().textContent = item.videos ?? '—';
+    const tasks = row.insertCell();
+    if (item.demandas > 0) {
+      tasks.append(node('strong',percentage(item.concluidas,item.demandas)));
+      tasks.append(node('div',item.concluidas + ' de ' + item.demandas + ' concluídas','muted'));
+    } else {
+      tasks.textContent = item.demandas === 0 ? 'Sem demandas até a data' : 'Agenda indisponível';
+    }
+  }
+  region.replaceChildren(table);
+}
 async function loadTeam() {
   const last = person.value;
   const team = await api('team');
@@ -637,7 +690,7 @@ async function init() {
   el('welcome').textContent = (me.admin ? 'Olá, ' : 'Bem-vinda, ') + me.nome + '!';
   el('subtitle').textContent = me.admin ? 'Painel administrativo' : '';
   el('admin').hidden = !me.admin;
-  if (me.admin) await loadTeam();
+  if (me.admin) await Promise.all([loadTeam(), loadEfficiency()]);
   await loadDashboard();
 }
 el('agendaForm').onsubmit = handle(async () => {
@@ -648,7 +701,7 @@ el('agendaForm').onsubmit = handle(async () => {
   try {
     await api('agenda-create',{...Object.fromEntries(new FormData(form)),login:person.value});
     form.reset();
-    await loadDashboard();
+    await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
     status('Demanda agendada.');
   } finally { button.disabled = false; }
 });
@@ -657,9 +710,13 @@ el('showAllAgenda').onclick = () => {
   setDay(selectedDay);
   showAgenda();
 };
-month.onchange = person.onchange = handle(async () => {
+person.onchange = handle(async () => {
   agendaDay = null;
   await loadDashboard();
+});
+month.onchange = handle(async () => {
+  agendaDay = null;
+  await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
 });
 el('logout').onclick = handle(async () => {agendaDay=null;pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
 fields('dayForm').dia.addEventListener('input', () => { el('daySaveStatus').textContent = ''; });
@@ -703,7 +760,7 @@ el('closeForm').onsubmit = handle(async () => {
   await api('close',{login:person.value,mes:month.value,emDia:form.emDia.value==='sim',
     bonusContatos:Math.round(form.contatos.valueAsNumber*100),bonusVideos:Number(form.videos.value),
     ajuda:Math.round(form.ajuda.valueAsNumber*100),nota:form.nota.value});
-  await loadTeam();
+  await Promise.all([loadTeam(), loadEfficiency()]);
   await loadDashboard();
   status('Fechamento aprovado.');
 });
