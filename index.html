@@ -431,6 +431,7 @@ body.jow-admin[data-theme="light"] {
 .flix-play { position: absolute; top: 10px; right: 10px; padding: 4px 9px; background: #160f28bd; border-radius: 999px; }
 .flix-caption { display: grid; gap: 3px; padding: 12px; font-size: .84rem; overflow-wrap: anywhere; }
 .flix-caption small { color: #ded6eb; }
+.flix-drive-link { display: block; margin-top: 8px; font-size: .8rem; }
 .flix-card > button { margin-top: 7px; font-size: .76rem; }
 </style>
 </head>
@@ -540,7 +541,7 @@ body.jow-admin[data-theme="light"] {
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-envios';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -902,13 +903,29 @@ function showDriveFiles(files) {
     const caption = node('span',undefined,'flix-caption');
     caption.append(node('strong',file.nome),node('small',file.dia.split('-').reverse().join('/') +
       ' · ' + (file.tamanho / 1024 / 1024).toFixed(1) + ' MB'));
+    const uploadedAt = file.criado_em ? new Date(file.criado_em) : null;
+    const uploadLabel = uploadedAt && Number.isFinite(uploadedAt.getTime())
+      ? new Intl.DateTimeFormat('pt-BR',{
+        dateStyle:'short',timeStyle:'medium',timeZone:'America/Sao_Paulo'
+      }).format(uploadedAt)
+      : '';
+    if (uploadLabel) caption.append(node('small','Enviado em ' + uploadLabel));
     cover.append(caption);
     item.append(cover);
+    if (current.admin && canOpen) {
+      const open = node('a','Abrir no Drive','flix-drive-link');
+      open.href = url.href;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.setAttribute('aria-label','Abrir no Drive: ' + file.nome + (uploadLabel ? ', enviado em ' + uploadLabel : ''));
+      item.append(open);
+    }
     if (current.admin) {
       const remove = node('button','Remover da lista','secondary');
       remove.type = 'button';
       remove.onclick = handle(async () => {
-        if (!confirm('Remover este vídeo da lista do Jow? O arquivo permanece no Drive.')) return;
+        const identity = file.nome + (uploadLabel ? '\nEnviado em ' + uploadLabel : '');
+        if (!confirm('Remover da lista do Jow?\n\n' + identity + '\n\nO arquivo permanece no Drive.')) return;
         remove.disabled = true;
         try {
           await api('remove-video',{id:file.id});
