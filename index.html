@@ -245,7 +245,7 @@ progress { display: block; width: 100%; accent-color: var(--blue); margin-top: 8
 </section>
 </main>
 <script type="module">
-import { api, firstAccess } from './api.mjs?v=agenda-cartoes';
+import { api, firstAccess } from './api.mjs?v=agenda-exclusao';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -379,25 +379,23 @@ function showAgenda() {
     });
     const actions = node('div',undefined,'agenda-actions');
     actions.append(button);
-    if (current.admin) {
-      const remove = node('button','Excluir','secondary agenda-delete');
-      remove.type = 'button';
-      remove.setAttribute('aria-label','Excluir demanda ' + task.titulo);
-      remove.onclick = handle(async () => {
-        if (!confirm('Excluir a demanda “' + task.titulo + '” de ' + task.dia.split('-').reverse().join('/') + '?')) return;
-        remove.disabled = true;
-        button.disabled = true;
-        try {
-          await api('agenda-delete',{id:task.id});
-          await loadDashboard();
-          status('Demanda excluída.');
-        } finally {
-          remove.disabled = false;
-          button.disabled = false;
-        }
-      });
-      actions.append(remove);
-    }
+    const remove = node('button','Excluir','secondary agenda-delete');
+    remove.type = 'button';
+    remove.setAttribute('aria-label','Excluir demanda ' + task.titulo);
+    remove.onclick = handle(async () => {
+      if (!confirm('Excluir a demanda “' + task.titulo + '” de ' + task.dia.split('-').reverse().join('/') + '?')) return;
+      remove.disabled = true;
+      button.disabled = true;
+      try {
+        await api('agenda-delete',{id:task.id});
+        await loadDashboard();
+        status('Demanda excluída.');
+      } finally {
+        remove.disabled = false;
+        button.disabled = false;
+      }
+    });
+    actions.append(remove);
     item.append(actions);
     list.append(item);
   }
