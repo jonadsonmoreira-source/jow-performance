@@ -87,8 +87,7 @@ export async function api(path, body) {
     }));
   }
   if (route === 'agenda-delete') {
-    if (!admin) throw new Error('Somente administradores podem excluir demandas.');
-    await result(client.from('agenda_demandas').delete().eq('id',body.id));
+    await result(client.from('agenda_demandas').delete().eq('id',body.id).select('id').single());
     return {};
   }
   if (route === 'agenda-status') {
