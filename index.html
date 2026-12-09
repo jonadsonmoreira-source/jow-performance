@@ -496,6 +496,7 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 </form>
 <section id="ranking" class="panel ranking" aria-labelledby="rankingTitle" hidden>
 <h2 id="rankingTitle">Ranking de eficiência</h2>
+<p id="rankingMonth" class="muted"></p>
 <p class="muted">Contatos e vídeos publicados têm o mesmo peso na nota de eficiência.</p>
 <div id="rankingResults" aria-live="polite"></div>
 </section>
@@ -1079,7 +1080,7 @@ async function loadEfficiency() {
     }
 
     const contacts = node('div',undefined,'pulse-contacts');
-    contacts.append(node('span','Contatos · primeira meta','pulse-label'));
+    contacts.append(node('span','Progresso da meta de contatos','pulse-label'));
     if (item.contatos != null && item.meta > 0) {
       const progress = item.contatos / item.meta;
       const achieved = progress >= 1;
@@ -1087,7 +1088,6 @@ async function loadEfficiency() {
       if (progress >= 0.9) card.dataset.heat = 'hot';
       else if (progress >= 0.75) card.dataset.heat = 'warm';
       else if (progress >= 0.5) card.dataset.heat = 'warming';
-      contacts.append(node('strong',percentage(item.contatos,item.meta),'pulse-score'));
       const track = node('div',undefined,'pulse-track');
       track.setAttribute('aria-hidden','true');
       const fill = node('div',undefined,'pulse-fill');
@@ -1303,6 +1303,8 @@ async function loadRanking() {
   const preview = account?.admin ? person.selectedOptions[0] : null;
   el('ranking').hidden = !account || !selected || (account.admin && !preview?.value);
   if (el('ranking').hidden) return;
+  el('rankingMonth').textContent = new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})
+    .format(new Date(selected + '-01T00:00:00Z'));
   region.textContent = 'Carregando ranking…';
   try {
     const ranking = validEfficiencyRows(await api('ranking?mes=' + selected));
@@ -1328,6 +1330,12 @@ async function loadRanking() {
     if (request === rankingRequest && current === account) region.textContent = 'Não foi possível carregar o ranking.';
   }
 }
+
+window.addEventListener('focus', () => {
+  if (!current) return;
+  if (current.admin && !person.value) void loadEfficiency();
+  else void loadRanking();
+});
 
 fields('profilePhoto').photo.onchange = event => {
   const file = event.target.files[0];
