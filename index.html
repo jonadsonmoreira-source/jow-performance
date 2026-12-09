@@ -274,7 +274,6 @@ body.jow-admin {
   --admin-muted: #b0afbd;
   --admin-accent: #c6b7ff;
 }
-body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 .jow-admin > header,
 .jow-admin #app > .title,
 .jow-admin #admin {
@@ -355,10 +354,66 @@ body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 .jow-admin .pulse-track { background: #33333f; }
 .jow-admin .pulse-score { font-weight: 800; }
 .pulse-note + .pulse-note { margin-top: .12rem; }
+
+.admin-nav, .admin-controls, .bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.admin-controls { align-items: end; }
+.jow-admin .admin-controls { width: min(100%, 390px); }
+.admin-controls label { flex: 1 1 150px; }
+.jow-admin {
+  --bg: var(--admin-canvas); --panel: var(--admin-surface); --line: var(--admin-line);
+  --text: var(--admin-ink); --muted: var(--admin-muted); --blue: var(--admin-accent);
+  --admin-input: #23232b; --admin-button: #694bd0; --admin-header: #101014;
+  --admin-pulse: #121217; --admin-glow: #231d39; --admin-card: #1b1b22;
+  --admin-track: #33333f; --admin-notice: #ffca9e;
+  background: var(--bg);
+  color-scheme: dark;
+}
+body.jow-admin[data-theme="light"] {
+  --admin-canvas: #f5f4f9; --admin-surface: #fff; --admin-line: #dedbe9;
+  --admin-ink: #201a33; --admin-muted: #57516a; --admin-accent: #5636af;
+  --admin-input: #f3f1f9; --admin-button: #5636af; --admin-header: #fff;
+  --admin-pulse: #f7f4ff; --admin-glow: #e9e2ff; --admin-card: #fff;
+  --admin-track: #e4dfef; --admin-notice: #873a16;
+  color-scheme: light;
+}
+.jow-admin > header { background: var(--admin-header); }
+.jow-admin #app { font-family: Poppins, system-ui, sans-serif; }
+.jow-admin :is(#logout,#themeToggle,#backToTeam) {
+  background: var(--admin-input); color: var(--text); border-color: var(--line); border-radius: 999px;
+}
+.jow-admin :is(#month,#person) { color-scheme: inherit; background: var(--admin-input); border-color: var(--line); }
+.jow-admin #detail .panel { border-radius: 22px; box-shadow: none; }
+.jow-admin #detail :is(input,select,textarea,th,.agenda-list,button.secondary,.day:not(.saved,.pending,.done)) {
+  background: var(--admin-input); border-color: var(--line);
+}
+.jow-admin #detail button:not(.secondary,.day) { background: var(--admin-button); }
+.jow-admin #detail a, .jow-admin #detail summary { color: var(--admin-accent); }
+.jow-admin #detail a { overflow-wrap: anywhere; }
+.jow-admin #admin th { background: var(--admin-input); }
+.jow-admin .notice { color: var(--admin-notice); }
+.jow-admin #admin > .team-pulse { background: radial-gradient(ellipse at 100% 0%,var(--admin-glow),transparent 58%),var(--admin-pulse); }
+.jow-admin .pulse-card { background: var(--admin-card); }
+.jow-admin .pulse-track { background: var(--admin-track); }
+.jow-admin[data-theme="light"] .pulse-score { color: #40316f; }
+.jow-admin[data-theme="light"] .pulse-card[data-heat="warm"] .pulse-score { color: #855204; }
+.jow-admin[data-theme="light"] .pulse-card[data-heat="hot"] .pulse-score { color: #a03e21; }
+.jow-admin[data-theme="light"] .pulse-card[data-goal="true"] .pulse-score { color: #176347; }
+.jow-admin:not([data-theme="light"]) #detail .metric.gain { background: #292217; border-color: #735a34; }
+.jow-admin:not([data-theme="light"]) #detail .metric.gain strong { color: #ffda99; }
+.jow-admin:not([data-theme="light"]) #detail .contact-stage { color: #99e6c5; }
+.jow-admin #detail .agenda-actions .agenda-delete { color: #b9423c; }
+.jow-admin:not([data-theme="light"]) #detail .agenda-actions .agenda-delete { color: #ffb0aa; }
+.jow-admin #detail :focus-visible, .jow-admin #themeToggle:focus-visible { outline-color: var(--admin-accent); }
+#videoUpload summary { margin-block: 12px; cursor: pointer; font-weight: 600; }
+@media (max-width:660px) {
+  .admin-controls { width: 100%; }
+  .bar-actions { justify-content: end; }
+  .jow-admin .bar { gap: 8px; }
+}
 </style>
 </head>
 <body>
-<header><div class="shell bar"><div class="logo"><span>Jow</span> Performance</div><button id="logout" class="secondary" hidden>Sair</button></div></header>
+<header><div class="shell bar"><div class="logo"><span>Jow</span> Performance</div><div class="bar-actions"><button id="themeToggle" class="secondary" type="button" hidden>Tema claro</button><button id="logout" class="secondary" hidden>Sair</button></div></div></header>
 <main class="shell">
 <p id="status" role="status" class="notice"></p>
 <section id="auth" class="panel compact" hidden>
@@ -381,11 +436,12 @@ body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 <button>Salvar senha e entrar</button>
 </form></section>
 <section id="app" hidden>
-<div class="title"><div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
+<div class="title">
+<div><div class="admin-nav"><button id="backToTeam" type="button" class="secondary" hidden>← Voltar à equipe</button></div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div>
+<div class="admin-controls"><label id="personControl" hidden>Consultar colaboradora<select id="person"></select></label><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
+</div>
+<p id="profileLoading" class="muted" role="status" hidden>Carregando dados da colaboradora…</p>
 <section id="admin" hidden>
-<div class="panel"><h2>Acessos da equipe</h2><p class="muted">Os acessos são provisionados pela administração.</p></div>
-
-<div class="panel"><label>Consultar colaboradora<select id="person"></select></label></div>
 <section class="panel admin-history team-pulse" aria-labelledby="teamPulseTitle">
 <h2 id="teamPulseTitle">Eficiência da equipe <span id="teamPulseMonth" class="pulse-month"></span></h2>
 <p class="pulse-caption">Progresso do mês selecionado. A agenda considera as demandas com data até hoje.</p>
@@ -422,7 +478,8 @@ body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 </section>
 </div>
 <section class="panel" aria-labelledby="driveTitle">
-<h2 id="driveTitle">Enviar vídeo ao Drive</h2>
+<h2 id="driveTitle">Vídeos no Drive</h2>
+<details id="videoUpload" open><summary id="videoUploadLabel">Enviar vídeo</summary>
 <p class="muted">Selecione o arquivo e a data de referência. Ele será salvo na pasta da sua loja e do mês. O envio não altera a quantidade de vídeos publicados no lançamento diário.</p>
 <form id="uploadForm" class="fields">
 <label>Data de referência<input name="dia" type="date" required></label>
@@ -431,6 +488,7 @@ body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 </form>
 <p id="uploadStatus" role="status" aria-live="polite" class="muted"></p>
 <progress id="uploadProgress" max="100" value="0" aria-label="Progresso do envio" hidden></progress>
+</details>
 <h3>Arquivos enviados neste mês</h3><div id="driveFiles"></div>
 </section>
 <div class="dashboard-row">
@@ -743,6 +801,7 @@ async function loadDashboard() {
       agendaDay = date;
       fields('agendaForm').dia.value = date;
       setDay(date);
+      if (current.admin) el('entry').hidden = false;
       showAgenda();
     };
     if (planned.has(date)) {
@@ -754,7 +813,7 @@ async function loadDashboard() {
     calendar.append(button);
   }
   const readOnly = Boolean(closed || current.admin);
-  el('entry').hidden = false;
+  el('entry').hidden = Boolean(current.admin && !agendaDay);
   el('entryTitle').textContent = readOnly ? 'Consultar lançamento diário' : 'Lançamento diário';
   el('saveDay').hidden = readOnly;
   for (const name of ['dia','contatos','videos']) fields('dayForm')[name].disabled = readOnly;
@@ -883,6 +942,39 @@ async function loadTeam() {
   if (team.accounts.some(account => account.login === last)) person.value = last;
   showHistory('adminHistory',team.history);
 }
+function applyAdminTheme(theme) {
+  document.body.dataset.theme = theme;
+  el('themeToggle').textContent = theme === 'light' ? 'Tema escuro' : 'Tema claro';
+}
+el('themeToggle').onclick = () => {
+  const theme = document.body.dataset.theme === 'light' ? 'dark' : 'light';
+  applyAdminTheme(theme);
+  try { localStorage.setItem('jow-admin-theme',theme); } catch {}
+};
+function updateAdminView() {
+  const admin = Boolean(current?.admin);
+  const individual = admin && Boolean(person.value);
+  el('personControl').hidden = !admin;
+  el('themeToggle').hidden = !admin;
+  el('admin').hidden = !admin || individual;
+  el('backToTeam').hidden = !individual;
+  if (admin) {
+    el('welcome').textContent = individual ? person.selectedOptions[0].textContent : 'Olá, ' + current.nome + '!';
+    el('subtitle').textContent = individual ? 'Acompanhamento individual' : 'Painel administrativo';
+  }
+}
+async function loadSelectedProfile() {
+  updateAdminView();
+  const individual = Boolean(current?.admin && person.value && month.value);
+  if (current?.admin) el('detail').hidden = true;
+  el('profileLoading').hidden = !individual;
+  const request = loadDashboard();
+  const requestId = loadId;
+  try { await request; }
+  finally {
+    if (requestId === loadId) el('profileLoading').hidden = true;
+  }
+}
 async function init() {
   if (needsPassword && !recoveryLinkError) {
     try {
@@ -922,12 +1014,23 @@ async function init() {
     el('authForm').reset();
     await init();
   });
-  if (!me) return;
+  if (!me) {
+    person.replaceChildren();
+    updateAdminView();
+    return;
+  }
   el('welcome').textContent = (me.admin ? 'Olá, ' : 'Bem-vinda, ') + me.nome + '!';
   el('subtitle').textContent = me.admin ? 'Painel administrativo' : '';
-  el('admin').hidden = !me.admin;
-  if (me.admin) await Promise.all([loadTeam(), loadEfficiency()]);
-  await loadDashboard();
+  el('videoUpload').open = !me.admin;
+  el('videoUploadLabel').hidden = !me.admin;
+  el('driveTitle').textContent = me.admin ? 'Vídeos no Drive' : 'Enviar vídeo ao Drive';
+  if (me.admin) {
+    let theme = 'dark';
+    try { if (localStorage.getItem('jow-admin-theme') === 'light') theme = 'light'; } catch {}
+    applyAdminTheme(theme);
+    await Promise.all([loadTeam(), loadEfficiency()]);
+  }
+  await loadSelectedProfile();
 }
 el('agendaForm').onsubmit = handle(async () => {
   const form = el('agendaForm');
@@ -943,16 +1046,26 @@ el('agendaForm').onsubmit = handle(async () => {
 });
 el('showAllAgenda').onclick = () => {
   agendaDay = null;
+  if (current.admin) el('entry').hidden = true;
   setDay(selectedDay);
   showAgenda();
 };
 person.onchange = handle(async () => {
   agendaDay = null;
-  await loadDashboard();
+  pendingUpload = null;
+  el('uploadForm').reset();
+  el('uploadButton').textContent = 'Enviar vídeo';
+  el('videoUpload').open = false;
+  await loadSelectedProfile();
 });
+el('backToTeam').onclick = () => {
+  person.value = '';
+  person.onchange();
+  person.focus();
+};
 month.onchange = handle(async () => {
   agendaDay = null;
-  await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
+  await Promise.all([loadSelectedProfile(), current.admin ? loadEfficiency() : null]);
 });
 el('logout').onclick = handle(async () => {agendaDay=null;pendingUpload=null;el('uploadForm').reset();el('uploadStatus').textContent='';await api('logout',{});await init();});
 fields('dayForm').dia.addEventListener('input', () => { el('daySaveStatus').textContent = ''; });
@@ -1011,6 +1124,8 @@ el('uploadForm').onsubmit = async event => {
     const mime=videoType(file);
     if(!pendingUpload || pendingUpload.file!==file || pendingUpload.dia!==dia || pendingUpload.collaborator!==collaborator) pendingUpload={file,dia,collaborator};
     uploading=true;
+    person.disabled = true;
+    el('backToTeam').disabled = true;
     for(const control of [month,person,el('logout'),form.dia,form.arquivo,el('uploadButton')]) control.disabled=true;
     progress.hidden=false;
     message.textContent='Preparando envio…';
@@ -1033,6 +1148,8 @@ el('uploadForm').onsubmit = async event => {
     el('uploadButton').textContent=pendingUpload?.session?'Tentar novamente':'Enviar vídeo';
   } finally {
     uploading=false;
+    person.disabled = false;
+    el('backToTeam').disabled = false;
     for(const control of [month,person,el('logout'),form.dia,form.arquivo,el('uploadButton')]) control.disabled=false;
   }
 };
