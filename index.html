@@ -366,6 +366,12 @@ body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 <form id="authForm"><label id="nameField" hidden>Seu nome<input name="nome" maxlength="80"></label>
 <label>E-mail<input type="email" name="login" autocomplete="username" required></label>
 <label>Senha<input type="password" name="senha" autocomplete="current-password" required></label><button id="authAction">Entrar</button></form>
+<button id="showRecovery" class="secondary" type="button" style="margin-top: 10px">Esqueci minha senha</button>
+<form id="recoveryForm" hidden>
+<label>E-mail da sua conta<input type="email" name="login" autocomplete="email" required></label>
+<button type="submit">Enviar link de redefinição</button>
+<button id="backToLogin" class="secondary" type="button">Voltar</button>
+</form>
 </section>
 <section id="activate" class="panel compact" hidden>
 <h1>Defina sua senha</h1><p>Use pelo menos 12 caracteres para proteger seu acesso.</p>
@@ -454,7 +460,7 @@ body.jow-admin:has(#detail[hidden]) { background: var(--admin-canvas); }
 </section>
 </main>
 <script type="module">
-import { api, firstAccess } from './api.mjs?v=eficiencia-equipe';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=recuperar-senha';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -878,12 +884,22 @@ async function loadTeam() {
   showHistory('adminHistory',team.history);
 }
 async function init() {
-  if (needsPassword) {
-    await api('access');
-    el('activate').hidden = false;
-    el('auth').hidden = true;
-    el('app').hidden = true;
-    return;
+  if (needsPassword && !recoveryLinkError) {
+    try {
+      await api('access');
+      el('activate').hidden = false;
+      el('auth').hidden = true;
+      el('app').hidden = true;
+      return;
+    } catch {
+      needsPassword = false;
+      history.replaceState(null, '', location.pathname + location.search);
+      status('Esse link não está mais válido. Peça um novo em “Esqueci minha senha”.');
+    }
+  } else if (recoveryLinkError && location.hash) {
+    needsPassword = false;
+    history.replaceState(null, '', location.pathname + location.search);
+    status('Esse link não está mais válido. Peça um novo em “Esqueci minha senha”.');
   }
   el('activate').hidden = true;
   const {me, setup} = await api('me');
@@ -1035,6 +1051,34 @@ el('activateForm').onsubmit = handle(async () => {
     await init();
     status('Senha definida.');
   } finally { button.disabled = false; }
+});
+function showRecovery(show) {
+  el('authTitle').textContent = show ? 'Redefinir senha' : 'Entre no Jow Performance';
+  el('authForm').hidden = show;
+  el('showRecovery').hidden = show;
+  el('recoveryForm').hidden = !show;
+}
+el('showRecovery').onclick = handle(() => {
+  const email = fields('recoveryForm').login;
+  email.value = fields('authForm').login.value;
+  showRecovery(true);
+  email.focus();
+});
+el('backToLogin').onclick = handle(() => {
+  fields('authForm').login.value = fields('recoveryForm').login.value;
+  showRecovery(false);
+  fields('authForm').login.focus();
+});
+el('recoveryForm').onsubmit = handle(async () => {
+  const button = el('recoveryForm').querySelector('button[type="submit"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    await api('recover-password',{login:fields('recoveryForm').login.value});
+    status('Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha. Confira também o spam.');
+  } finally {
+    button.disabled = false;
+  }
 });
 handle(init)();
 </script>
