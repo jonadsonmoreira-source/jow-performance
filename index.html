@@ -429,10 +429,14 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
   background: radial-gradient(ellipse at top right,#4c3e83,transparent 72%),#201939;
 }
 .flix-rail .flix-cover, .jow-admin #detail a.flix-cover { color: #fff; }
-.flix-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+.flix-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
 .flix-cover::after { content: ''; position: absolute; inset: 20% 0 0; background: linear-gradient(transparent, #120d20 99%); z-index: -1; }
 .flix-play { position: absolute; top: 10px; right: 10px; padding: 4px 9px; background: #160f28bd; border-radius: 999px; }
 .flix-caption { display: grid; gap: 3px; padding: 12px; font-size: .84rem; overflow-wrap: anywhere; }
+.flix-credit { display:flex; align-items:center; gap:7px; margin-bottom:4px; font-weight:650; }
+.flix-credit .jow-avatar { width:34px; height:34px; border:2px solid #e1d6ff; font-size:.72rem; }
+.flix-cover { box-shadow:inset 0 0 0 1px #ffffff32; }
+.flix-cover::after { background:linear-gradient(transparent, #120d20e8 69%, #120d20 100%); }
 .flix-caption small { color: #ded6eb; }
 .flix-drive-link { display: block; margin-top: 8px; font-size: .8rem; }
 .flix-card > button { margin-top: 7px; font-size: .76rem; }
@@ -722,7 +726,7 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=ranking-no-perfil-1';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-capas-1';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -984,7 +988,7 @@ async function loadDashboard() {
   if (requestId !== loadId) return;
   model = next;
   const {unit,days,closed,bonus,history,feedback} = model;
-  showDriveFiles(model.files || []);
+  showDriveFiles(model.files || [],model.author);
   if (!uploading) {
     try {
       const driveState=await api('drive',{action:'status'});
@@ -1099,7 +1103,7 @@ function updateSentVideoCount(count) {
   const label = count === 1 ? ' vídeo no JowFlix' : ' vídeos no JowFlix';
   el('sentVideoCount').textContent = count + label;
 }
-function showDriveFiles(files) {
+function showDriveFiles(files,author) {
   const region = el('driveFiles');
   region.replaceChildren();
   if (!files.length) {
@@ -1146,6 +1150,11 @@ function showDriveFiles(files) {
       cover.append(image);
     }
     const caption = node('span',undefined,'flix-caption');
+    if (author?.nome) {
+      const credit = node('span',undefined,'flix-credit');
+      credit.append(avatar(author.nome,author.photo),node('small',author.nome));
+      caption.append(credit);
+    }
     caption.append(node('strong',file.nome),node('small',file.dia.split('-').reverse().join('/') +
       ' · ' + (file.tamanho / 1024 / 1024).toFixed(1) + ' MB'));
     const uploadedAt = file.criado_em ? new Date(file.criado_em) : null;
