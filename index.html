@@ -458,9 +458,29 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
   pointer-events: none;
 }
 .flix-rail .flix-cover, .jow-admin #detail a.flix-cover { color: var(--cover-ink); }
+.flix-cover-portrait {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+}
+.flix-cover[data-palette="1"] .flix-cover-portrait { filter: saturate(.8) sepia(.18) contrast(1.06); }
+.flix-cover[data-palette="2"] .flix-cover-portrait { filter: grayscale(1) contrast(1.12); }
+.flix-cover.has-portrait::before {
+  inset: 0;
+  width: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: linear-gradient(180deg,#100e1630 0%,transparent 33%,#100e1636 50%,#100e16ef 100%);
+  opacity: 1;
+  transform: none;
+}
+.flix-cover.has-portrait .flix-cover-title { color: #fff7eb; }
 .flix-cover-title {
-  font-size: clamp(1.12rem,2.3vw,1.6rem);
-  line-height: 1.12;
+  font: italic 700 clamp(1.35rem,2.65vw,1.95rem)/1.06 Georgia, 'Times New Roman', serif;
   letter-spacing: -.025em;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -1186,6 +1206,18 @@ function showDriveFiles(files,author) {
     const canOpen = url?.origin === 'https://drive.google.com';
     const cover = node(canOpen ? 'a' : 'div',undefined,'flix-cover');
     cover.dataset.palette = String(Number(file.dia.slice(-2)) % 3);
+    if (author?.photo?.startsWith('data:image/jpeg;base64,/9j/')) {
+      const portrait = node('img',undefined,'flix-cover-portrait');
+      portrait.alt = '';
+      portrait.loading = 'lazy';
+      portrait.onerror = () => {
+        cover.classList.remove('has-portrait');
+        portrait.remove();
+      };
+      cover.classList.add('has-portrait');
+      portrait.src = author.photo;
+      cover.append(portrait);
+    }
     if (canOpen) {
       cover.href = url.href;
       cover.target = '_blank';
