@@ -553,6 +553,29 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
   .contact-days { max-height: 13rem; }
   .agenda-list { max-height: 16rem; }
 }
+
+@media (max-width: 720px) {
+  #app > .title > .admin-controls {
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .admin-controls > label, .fields > label { grid-template-columns: minmax(0, 1fr); }
+  .admin-controls :is(input,select),
+  .fields :is(input,select,textarea) {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  input:is([type="month"],[type="date"],[type="time"])::-webkit-date-and-time-value {
+    min-inline-size: 0;
+    text-align: start;
+  }
+  .mobile-sections button, .rank-summary, .feedback-auto li { overflow-wrap: anywhere; }
+  .feedback-auto li { line-height: 1.5; }
+}
 </style>
 </head>
 <body>
@@ -893,30 +916,47 @@ function showVideoWeeks(weeks, currentDay) {
   });
   el('videoWeeks').replaceChildren(...rows);
 }
-function automaticFeedback({days,closed,unit,weeks,monthValue,today}) {
+function automaticFeedback({days,closed,unit,weeks,monthValue,monthLength,today}) {
   const activeDays = days.filter(row => row.dia <= today);
-  if (!closed && !activeDays.length) return ['O feedback aparece após o primeiro lançamento do mês.'];
+  if (!closed && !activeDays.length) return ['Assim que você fizer o primeiro lançamento, acompanho seu ritmo por aqui. 🙂'];
 
   const contacts = closed?.contatos ?? activeDays.reduce((total,row) => total + row.contatos,0);
   const videos = closed?.videos ?? activeDays.reduce((total,row) => total + row.videos,0);
+  const liveMonth = !closed && monthValue === today.slice(0,7);
+  const elapsed = Number(today.slice(8));
+  const remaining = unit.meta_inicial - contacts;
   const notes = [];
+
   if (unit.meta_inicial > 0) {
-    const percent = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
-    const progress = percent.format(contacts / unit.meta_inicial);
-    const gap = unit.meta_inicial - contacts;
-    const missing = gap === 1 ? 'Falta 1 contato para a primeira meta.' : 'Faltam ' + gap + ' contatos para a primeira meta.';
-    notes.push(progress + ' da primeira meta de contatos. ' + (gap <= 0
-      ? 'Primeira meta alcançada.' : closed ? 'Mês encerrado abaixo da primeira meta.' : missing));
+    if (remaining <= 0) {
+      notes.push('Parabéns, você bateu a primeira meta de contatos! 🎉');
+    } else if (!liveMonth) {
+      notes.push('A primeira meta de contatos ficou pelo caminho. No próximo mês, experimente dividir a meta em pequenas entregas semanais. 💪');
+    } else if (elapsed === monthLength) {
+      notes.push('Hoje é o último dia do mês. Ainda dá para buscar ' + (remaining === 1 ? 'o contato que falta.' : 'os ' + remaining + ' contatos que faltam.') + ' 💪');
+    } else if (elapsed < 3) {
+      notes.push('O mês está só começando. Reserve um tempo para os contatos e mantenha os lançamentos em dia. 🙂');
+    } else if (contacts / elapsed >= unit.meta_inicial / monthLength) {
+      notes.push('Parabéns pelo ritmo! Se continuar assim, você está no caminho para bater a primeira meta de contatos. 🚀');
+    } else {
+      const needed = Math.ceil(remaining / (monthLength - elapsed));
+      notes.push('Atenção ao ritmo de contatos. Se continuar assim, a primeira meta pode ficar para trás. Tente buscar ' +
+        (needed === 1 ? '1 contato por dia' : needed + ' contatos por dia') + ' até o fim do mês. 💪');
+    }
   }
-  notes.push((videos === 1 ? '1 publicação registrada' : videos + ' publicações registradas') + ' no mês.');
+
   const completed = weeks.filter(week =>
     week.end - week.start === 6 && monthValue + '-' + String(week.end).padStart(2,'0') < today);
-  if (activeDays.length && completed.length) {
-    const reached = completed.filter(week => week.total >= 2).length;
-    const cadence = reached + ' de ' + completed.length
-      + (completed.length === 1 ? ' semana completa com pelo menos 2 vídeos registrados.' : ' semanas completas com pelo menos 2 vídeos registrados.');
-    notes.push(cadence + (!closed && monthValue === today.slice(0,7) && reached < completed.length
-      ? ' Programe as próximas publicações ao longo da semana.' : ''));
+  if (activeDays.length && completed.length && completed.some(week => week.recorded)) {
+    if (completed.every(week => week.total >= 2)) {
+      notes.push('Boa constância nos vídeos! Continue reservando tempo na agenda para as próximas publicações. 👏');
+    } else if (liveMonth) {
+      notes.push('Dá para ganhar ritmo nos vídeos. Experimente já marcar dois dias de publicação para a próxima semana. 🎬');
+    } else {
+      notes.push('Para o próximo mês, vale reservar dois dias por semana para publicar e criar uma rotina mais regular. 🎬');
+    }
+  } else if (liveMonth && videos > 0) {
+    notes.push('Boa, os vídeos já começaram a sair! Aproveite o embalo e deixe a próxima publicação encaminhada. 🎬');
   }
   return notes;
 }
@@ -991,7 +1031,7 @@ async function loadDashboard() {
   const currentDay = !closed && month.value === today.slice(0,7) ? Number(today.slice(8)) : 0;
   const weeks = videoWeekTotals(days, first, length);
   showVideoWeeks(weeks, currentDay);
-  const tips = automaticFeedback({days,closed,unit,weeks,monthValue:month.value,today});
+  const tips = automaticFeedback({days,closed,unit,weeks,monthValue:month.value,monthLength:length,today});
   el('automaticFeedback').replaceChildren(...tips.map(tip => node('li',tip)));
   showContactDays(days, month.value, length);
   const saved = new Set(days.map(row => row.dia));
