@@ -201,20 +201,21 @@ export async function api(path, body) {
     const first = month + '-01';
     const next = new Date(first + 'T00:00:00Z');
     next.setUTCMonth(next.getUTCMonth()+1);
-    const [unit,days,history,entries,agenda,files] = await Promise.all([
+    const [unit,days,history,entries,agenda,files,authorPhoto] = await Promise.all([
       result(client.from('unidades').select('*').eq('id',account.unidade).single()),
       result(client.from('diarios').select('dia,contatos,videos,comentarios').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('dia')),
       result(closures().eq('colaboradora',account.id)),
       result(client.from('feedback').select('texto').eq('colaboradora',account.id).eq('mes',first).order('id',{ascending:false})),
       listAgenda(account.id).catch(() => null),
       result(activeVideos(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg,criado_em'),
-        account.id,first,next.toISOString().slice(0,10)).order('criado_em',{ascending:false}))
+        account.id,first,next.toISOString().slice(0,10)).order('criado_em',{ascending:false})),
+      result(client.rpc('jow_flix_author_photo',{p_author:account.id})).catch(() => null)
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
     const total = days.reduce((sum,row)=>sum+row.contatos,0);
     const bonus = closed?.bonus_contatos ?? (total>=unit.meta_maxima ? 75000 : total===unit.meta_inicial ? 50000 : total>unit.meta_inicial || !days.length ? null : 0);
-    return {unit,days,history:rows,closed,bonus,feedback:entries,files,agenda};
+    return {unit,days,history:rows,closed,bonus,feedback:entries,files,agenda,author:{nome:account.nome,photo:authorPhoto}};
   }
   if (route === 'day') {
     const account = await result(profile(user));
