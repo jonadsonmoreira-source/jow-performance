@@ -458,10 +458,20 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 .pulse-card[data-place] .pulse-score { font-size:clamp(1.15rem,2vw,1.5rem); }
 .rank-note { margin:0; line-height:1.45; }
 .rank-counts { display:block; margin-top:4px; }
-.feedback-auto { border-inline-start:3px solid var(--blue); padding-inline-start:14px; margin-block:14px 20px; }
-.feedback-auto h3, .feedback-auto ul { margin-block:0 8px; }
-.feedback-auto ul { padding-inline-start:1.2rem; }
-.feedback-auto li + li { margin-top:6px; }
+.feedback-panel {
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb,var(--blue) 9%,transparent), transparent 65%), var(--panel);
+}
+.feedback-messages { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.feedback-message {
+  padding: 12px 15px;
+  border: 1px solid color-mix(in srgb,var(--blue) 18%,var(--line));
+  border-radius: 4px 14px 14px 14px;
+  background: color-mix(in srgb,var(--blue) 5%,var(--panel));
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-panel form { margin-block-start: 16px; }
 
 /* Keep wide content inside its own panel. */
 #app, #detail, .dashboard-row > *, .fields > *, .table { min-inline-size: 0; }
@@ -503,7 +513,7 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
   .ranking-list { gap: 8px; }
   .rank-heading .jow-avatar { width: 48px; height: 48px; }
   .rank-summary { margin-block: 8px; }
-  .feedback-auto { padding-inline-start: 10px; }
+  .feedback-message { padding: 10px 12px; }
   .compact { margin-block: 16px; }
 }
 
@@ -573,8 +583,7 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
     min-inline-size: 0;
     text-align: start;
   }
-  .mobile-sections button, .rank-summary, .feedback-auto li { overflow-wrap: anywhere; }
-  .feedback-auto li { line-height: 1.5; }
+  .mobile-sections button, .rank-summary { overflow-wrap: anywhere; }
 }
 </style>
 </head>
@@ -689,7 +698,14 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 </section>
 <section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
 </div>
-<section class="panel" data-profile-section="resultados"><h2>Feedback do mês</h2><div class="feedback-auto"><h3>Feedback automático</h3><ul id="automaticFeedback"></ul></div><h3>Feedback da gestão</h3><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
+<section class="panel feedback-panel" data-profile-section="resultados" aria-labelledby="feedbackTitle">
+<h2 id="feedbackTitle">Feedback do mês</h2>
+<ul id="feedback" class="feedback-messages" role="list"></ul>
+<form id="feedbackForm" hidden>
+<label>Escrever mensagem<textarea name="texto" maxlength="2000" required></textarea></label>
+<button class="actions">Salvar feedback</button>
+</form>
+</section>
 <section id="close" class="panel" data-profile-section="resultados" hidden>
 <h2>Aprovar fechamento</h2>
 <p class="muted">Confira os registros e os valores. A aprovação bloqueia os lançamentos do mês.</p>
@@ -1032,7 +1048,6 @@ async function loadDashboard() {
   const weeks = videoWeekTotals(days, first, length);
   showVideoWeeks(weeks, currentDay);
   const tips = automaticFeedback({days,closed,unit,weeks,monthValue:month.value,monthLength:length,today});
-  el('automaticFeedback').replaceChildren(...tips.map(tip => node('li',tip)));
   showContactDays(days, month.value, length);
   const saved = new Set(days.map(row => row.dia));
   const planned = new Map();
@@ -1069,7 +1084,8 @@ async function loadDashboard() {
   setDay(selectedDay.startsWith(month.value + '-') ? selectedDay : month.value + '-01');
   fields('agendaForm').dia.value = agendaDay || selectedDay;
   showAgenda();
-  el('feedback').replaceChildren(...(feedback.length ? feedback.map(item=>node('p',item.texto)) : [node('p','Nenhum feedback neste mês.','muted')]));
+  const messages = [...feedback.map(item => item.texto), ...tips];
+  el('feedback').replaceChildren(...messages.map(message => node('li',message,'feedback-message')));
   el('feedbackForm').hidden = !current.admin;
   el('close').hidden = !current.admin || Boolean(closed) || !days.length;
   el('closeForm').reset();
