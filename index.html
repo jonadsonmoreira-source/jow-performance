@@ -516,6 +516,43 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
   .history-table .breakdown dl { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
   .jow-admin .pulse-card { padding: 12px; }
 }
+
+.mobile-sections { display: none; }
+@media (min-width: 721px) {
+  body:not(.jow-admin) #videoUploadLabel { display: none; }
+}
+@media (max-width: 720px) {
+  main { padding-block: 8px 24px; }
+  .shell { width: calc(100% - 16px); }
+  .bar { min-height: 52px; }
+  .title, .jow-admin #app > .title { padding: 12px; margin-bottom: 8px; border-radius: 14px; }
+  #welcome, .jow-admin #welcome { font-size: clamp(1.25rem,5vw,1.65rem); }
+  #subtitle { font-size: .88rem; }
+  .mobile-sections {
+    position: sticky; top: 0; z-index: 5;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+    grid-column: 1 / -1; gap: 4px;
+    padding: 4px; margin-block: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .mobile-sections button { padding: 4px; min-height: 44px; font-size: .84rem; background: transparent; }
+  .mobile-sections button[aria-pressed="true"] {
+    color: var(--blue);
+    background: color-mix(in srgb,var(--blue) 13%,var(--panel));
+    border-color: var(--blue);
+  }
+  #app[data-profile-view="resumo"] [data-profile-section]:not([data-profile-section="resumo"]),
+  #app[data-profile-view="rotina"] [data-profile-section]:not([data-profile-section="rotina"]),
+  #app[data-profile-view="videos"] [data-profile-section]:not([data-profile-section="videos"]),
+  #app[data-profile-view="resultados"] [data-profile-section]:not([data-profile-section="resultados"]),
+  #app[data-admin-view="equipe"] [data-admin-section="fechamentos"],
+  #app[data-admin-view="fechamentos"] [data-admin-section="equipe"] { display: none; }
+  .unit-welcome .muted { font-size: .86rem; }
+  .profile-photo { margin-block: 8px; }
+  #contactDays tr > td, #videoWeeks tr > td { padding-block: 5px; }
+  .contact-days { max-height: 13rem; }
+  .agenda-list { max-height: 16rem; }
+}
 </style>
 </head>
 <body>
@@ -541,18 +578,24 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 <label>Confirme sua senha<input name="confirmacao" type="password" autocomplete="new-password" minlength="12" required></label>
 <button>Salvar senha e entrar</button>
 </form></section>
-<section id="app" hidden>
+<section id="app" data-profile-view="resumo" data-admin-view="equipe" hidden>
 <div class="title">
 <div><div class="admin-nav"><button id="backToTeam" type="button" class="secondary" hidden>← Voltar à equipe</button></div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div>
 <div class="admin-controls"><label id="personControl" hidden>Consultar colaboradora<select id="person"></select></label><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
 </div>
-<form id="profilePhoto" class="profile-photo" hidden>
+<nav id="profileMobileSections" class="mobile-sections" aria-label="Seções do painel" hidden>
+<button type="button" class="secondary" data-panel-view="resumo" aria-pressed="true">Resumo</button>
+<button type="button" class="secondary" data-panel-view="rotina" aria-pressed="false">Rotina</button>
+<button type="button" class="secondary" data-panel-view="videos" aria-pressed="false">Vídeos</button>
+<button type="button" class="secondary" data-panel-view="resultados" aria-pressed="false">Resultados</button>
+</nav>
+<form id="profilePhoto" class="profile-photo" data-profile-section="resumo" hidden>
 <div id="profileAvatar"></div>
 <label>Foto de perfil<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <button type="button" id="removePhoto" class="secondary" hidden>Remover foto</button>
 <span id="photoStatus" class="muted" role="status"></span>
 </form>
-<section id="ranking" class="panel ranking" aria-labelledby="rankingTitle" hidden>
+<section id="ranking" class="panel ranking" data-profile-section="resultados" aria-labelledby="rankingTitle" hidden>
 <h2 id="rankingTitle">Ranking de eficiência</h2>
 <p id="rankingMonth" class="muted"></p>
 <p class="muted">Contatos e vídeos publicados têm o mesmo peso na nota de eficiência.</p>
@@ -560,20 +603,24 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 </section>
 <p id="profileLoading" class="muted" role="status" hidden>Carregando dados da colaboradora…</p>
 <section id="admin" hidden>
-<section class="panel admin-history team-pulse" aria-labelledby="teamPulseTitle">
+<nav id="adminMobileSections" class="mobile-sections" aria-label="Seções do painel">
+<button type="button" class="secondary" data-panel-view="equipe" aria-pressed="true">Equipe</button>
+<button type="button" class="secondary" data-panel-view="fechamentos" aria-pressed="false">Fechamentos</button>
+</nav>
+<section class="panel admin-history team-pulse" data-admin-section="equipe" aria-labelledby="teamPulseTitle">
 <h2 id="teamPulseTitle">Eficiência da equipe <span id="teamPulseMonth" class="pulse-month"></span></h2>
 <p class="pulse-caption">Contatos e vídeos publicados valem 50% cada na nota. A agenda mostra as demandas até hoje.</p>
 <div id="teamEfficiency" aria-live="polite"></div>
 </section>
-<div class="panel admin-history"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
+<div class="panel admin-history" data-admin-section="fechamentos"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
 </section>
 <div id="detail" hidden>
-<section id="unitWelcome" class="panel unit-welcome" aria-labelledby="unitName" hidden>
+<section id="unitWelcome" class="panel unit-welcome" data-profile-section="resumo" aria-labelledby="unitName" hidden>
 <h2 id="unitName"></h2>
 <p class="muted">Registre seus contatos e vídeos, acompanhe suas metas e consulte o feedback do mês.</p>
 </section>
-<section id="metrics" class="grid" aria-label="Indicadores do mês"></section>
-<div class="dashboard-row agenda-layout">
+<section id="metrics" class="grid" data-profile-section="resumo" aria-label="Indicadores do mês"></section>
+<div class="dashboard-row agenda-layout" data-profile-section="rotina">
 <div class="agenda-calendar-column">
 <section class="panel"><h2>Calendário e agenda</h2><div class="calendar-key" aria-label="Legenda do calendário"><span class="saved">Lançamento salvo</span><span class="pending">Demanda pendente</span><span class="done">Demandas concluídas</span></div><div id="calendar" class="calendar"></div></section>
 <section id="entry" class="panel" hidden>
@@ -595,7 +642,7 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 </form>
 </section>
 </div>
-<section class="panel" aria-labelledby="driveTitle">
+<section class="panel" data-profile-section="videos" aria-labelledby="driveTitle">
 <h2 id="driveTitle">JowFlix</h2>
 <details id="videoUpload" open><summary id="videoUploadLabel">Enviar vídeo</summary>
 <p class="muted">Selecione o arquivo e a data de referência. Ele será salvo na pasta da sua loja e do mês. O envio não altera a quantidade de vídeos publicados no lançamento diário.</p>
@@ -609,7 +656,7 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 </details>
 <div id="driveFiles" aria-label="Vídeos enviados neste mês"></div>
 </section>
-<div class="dashboard-row">
+<div class="dashboard-row" data-profile-section="resultados">
 <section class="panel" aria-labelledby="dailyContactsTitle">
 <h2 id="dailyContactsTitle">Contatos por dia</h2>
 <p class="muted">O traço indica um dia sem lançamento. O zero indica um total registrado.</p>
@@ -619,8 +666,8 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 </section>
 <section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
 </div>
-<section class="panel"><h2>Feedback do mês</h2><div class="feedback-auto"><h3>Feedback automático</h3><ul id="automaticFeedback"></ul></div><h3>Feedback da gestão</h3><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
-<section id="close" class="panel" hidden>
+<section class="panel" data-profile-section="resultados"><h2>Feedback do mês</h2><div class="feedback-auto"><h3>Feedback automático</h3><ul id="automaticFeedback"></ul></div><h3>Feedback da gestão</h3><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
+<section id="close" class="panel" data-profile-section="resultados" hidden>
 <h2>Aprovar fechamento</h2>
 <p class="muted">Confira os registros e os valores. A aprovação bloqueia os lançamentos do mês.</p>
 <form id="closeForm" class="fields">
@@ -631,7 +678,7 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 <label>Justificativa<input name="nota" maxlength="2000" required></label>
 <button>Aprovar mês</button>
 </form></section>
-<section class="panel"><h2>Histórico da colaboradora</h2><div id="history" class="table"></div></section>
+<section class="panel" data-profile-section="resultados"><h2>Histórico da colaboradora</h2><div id="history" class="table"></div></section>
 </div>
 </section>
 </main>
@@ -1267,9 +1314,25 @@ el('themeToggle').onclick = () => {
   applyTheme(theme);
   try { localStorage.setItem(current.admin ? 'jow-admin-theme' : 'jow-team-theme',theme); } catch {}
 };
+function bindMobileSections(id, view) {
+  const nav = el(id);
+  nav.addEventListener('click', event => {
+    const selected = event.target.closest('button[data-panel-view]');
+    if (!selected || selected.getAttribute('aria-pressed') === 'true') return;
+    el('app').dataset[view] = selected.dataset.panelView;
+    for (const button of nav.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed',String(button === selected));
+    }
+    nav.scrollIntoView({block:'nearest'});
+  });
+}
+bindMobileSections('profileMobileSections','profileView');
+bindMobileSections('adminMobileSections','adminView');
+
 function updateAdminView() {
   const admin = Boolean(current?.admin);
   const individual = admin && Boolean(person.value);
+  el('profileMobileSections').hidden = !current || (admin && !individual);
   el('personControl').hidden = !admin;
   el('admin').hidden = !admin || individual;
   el('backToTeam').hidden = !individual;
@@ -1507,8 +1570,7 @@ async function init() {
   }
   el('welcome').textContent = (me.admin ? 'Olá, ' : 'Bem-vinda, ') + me.nome + '!';
   el('subtitle').textContent = me.admin ? 'Painel administrativo' : '';
-  el('videoUpload').open = !me.admin;
-  el('videoUploadLabel').hidden = !me.admin;
+  el('videoUpload').open = !me.admin && !matchMedia('(max-width: 720px)').matches;
   if (me.admin) {
     await Promise.all([loadTeam(), loadEfficiency()]);
   }
