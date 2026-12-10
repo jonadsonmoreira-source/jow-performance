@@ -458,6 +458,10 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 .pulse-card[data-place] .pulse-score { font-size:clamp(1.15rem,2vw,1.5rem); }
 .rank-note { margin:0; line-height:1.45; }
 .rank-counts { display:block; margin-top:4px; }
+.feedback-auto { border-inline-start:3px solid var(--blue); padding-inline-start:14px; margin-block:14px 20px; }
+.feedback-auto h3, .feedback-auto ul { margin-block:0 8px; }
+.feedback-auto ul { padding-inline-start:1.2rem; }
+.feedback-auto li + li { margin-top:6px; }
 </style>
 </head>
 <body>
@@ -552,9 +556,6 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 <div id="driveFiles" aria-label="Vídeos enviados neste mês"></div>
 </section>
 <div class="dashboard-row">
-<section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
-<section class="panel"><h2>Feedback do mês</h2><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
-</div>
 <section class="panel" aria-labelledby="dailyContactsTitle">
 <h2 id="dailyContactsTitle">Contatos por dia</h2>
 <p class="muted">O traço indica um dia sem lançamento. O zero indica um total registrado.</p>
@@ -562,6 +563,9 @@ body[data-theme="dark"] [data-place="1"] { --rank-accent:#ffce77; }
 <table><thead><tr><th scope="col">Dia</th><th scope="col">Contatos orgânicos</th></tr></thead><tbody id="contactDays"></tbody></table>
 </div>
 </section>
+<section class="panel"><h2>Vídeos por semana</h2><p class="muted">Acompanhe as metas de 2 e 3 vídeos. As semanas vão de segunda a domingo e a tabela mostra os dias do mês selecionado.</p><div class="table"><table><thead><tr><th scope="col">Período</th><th scope="col">Vídeos publicados</th><th scope="col">Meta</th></tr></thead><tbody id="videoWeeks"></tbody></table></div></section>
+</div>
+<section class="panel"><h2>Feedback do mês</h2><div class="feedback-auto"><h3>Feedback automático</h3><ul id="automaticFeedback"></ul></div><h3>Feedback da gestão</h3><div id="feedback"></div><form id="feedbackForm" hidden><label>Novo feedback<textarea name="texto" maxlength="2000" required></textarea></label><button class="actions">Salvar feedback</button></form></section>
 <section id="close" class="panel" hidden>
 <h2>Aprovar fechamento</h2>
 <p class="muted">Confira os registros e os valores. A aprovação bloqueia os lançamentos do mês.</p>
@@ -756,9 +760,9 @@ function showContactDays(days, monthValue, monthLength) {
   });
   el('contactDays').replaceChildren(...rows);
 }
-function showVideoWeeks(days, firstWeekOffset, monthLength, currentDay) {
+function videoWeekTotals(days, firstWeekOffset, monthLength) {
   const videosByDay = new Map(days.map(row => [Number(row.dia.slice(-2)), row.videos]));
-  const rows = [];
+  const weeks = [];
   for (let start = 1; start <= monthLength;) {
     const end = Math.min(monthLength, start + 6 - (start === 1 ? firstWeekOffset : 0));
     let total = 0;
@@ -767,6 +771,13 @@ function showVideoWeeks(days, firstWeekOffset, monthLength, currentDay) {
       recorded ||= videosByDay.has(day);
       total += videosByDay.get(day) ?? 0;
     }
+    weeks.push({start,end,total,recorded});
+    start = end + 1;
+  }
+  return weeks;
+}
+function showVideoWeeks(weeks, currentDay) {
+  const rows = weeks.map(({start,end,total,recorded}) => {
     const row = node('tr');
     const period = start === end ? String(start) : start + ' a ' + end;
     let goal = recorded ? 'Em acompanhamento' : 'Sem lançamentos';
@@ -777,10 +788,36 @@ function showVideoWeeks(days, firstWeekOffset, monthLength, currentDay) {
         'Primeira meta atingida! Mais 1 vídeo para chegar à próxima'][total];
     }
     row.append(node('td',period),node('td',recorded ? total : '—'),node('td',goal));
-    rows.push(row);
-    start = end + 1;
-  }
+    return row;
+  });
   el('videoWeeks').replaceChildren(...rows);
+}
+function automaticFeedback({days,closed,unit,weeks,monthValue,today}) {
+  const activeDays = days.filter(row => row.dia <= today);
+  if (!closed && !activeDays.length) return ['O feedback aparece após o primeiro lançamento do mês.'];
+
+  const contacts = closed?.contatos ?? activeDays.reduce((total,row) => total + row.contatos,0);
+  const videos = closed?.videos ?? activeDays.reduce((total,row) => total + row.videos,0);
+  const notes = [];
+  if (unit.meta_inicial > 0) {
+    const percent = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
+    const progress = percent.format(contacts / unit.meta_inicial);
+    const gap = unit.meta_inicial - contacts;
+    const missing = gap === 1 ? 'Falta 1 contato para a primeira meta.' : 'Faltam ' + gap + ' contatos para a primeira meta.';
+    notes.push(progress + ' da primeira meta de contatos. ' + (gap <= 0
+      ? 'Primeira meta alcançada.' : closed ? 'Mês encerrado abaixo da primeira meta.' : missing));
+  }
+  notes.push((videos === 1 ? '1 publicação registrada' : videos + ' publicações registradas') + ' no mês.');
+  const completed = weeks.filter(week =>
+    week.end - week.start === 6 && monthValue + '-' + String(week.end).padStart(2,'0') < today);
+  if (activeDays.length && completed.length) {
+    const reached = completed.filter(week => week.total >= 2).length;
+    const cadence = reached + ' de ' + completed.length
+      + (completed.length === 1 ? ' semana completa com pelo menos 2 vídeos registrados.' : ' semanas completas com pelo menos 2 vídeos registrados.');
+    notes.push(cadence + (!closed && monthValue === today.slice(0,7) && reached < completed.length
+      ? ' Programe as próximas publicações ao longo da semana.' : ''));
+  }
+  return notes;
 }
 async function loadDashboard() {
   const requestId = ++loadId;
@@ -851,7 +888,10 @@ async function loadDashboard() {
   for (let slot=0;slot<first;slot++) calendar.append(node('span'));
   const length = new Date(Date.UTC(year,index,0)).getUTCDate();
   const currentDay = !closed && month.value === today.slice(0,7) ? Number(today.slice(8)) : 0;
-  showVideoWeeks(days, first, length, currentDay);
+  const weeks = videoWeekTotals(days, first, length);
+  showVideoWeeks(weeks, currentDay);
+  const tips = automaticFeedback({days,closed,unit,weeks,monthValue:month.value,today});
+  el('automaticFeedback').replaceChildren(...tips.map(tip => node('li',tip)));
   showContactDays(days, month.value, length);
   const saved = new Set(days.map(row => row.dia));
   const planned = new Map();
