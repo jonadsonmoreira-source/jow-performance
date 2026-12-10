@@ -424,20 +424,67 @@ body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa;
 }
 .flix-card { scroll-snap-align: start; min-width: 0; }
 .flix-cover {
-  position: relative; overflow: hidden; isolation: isolate; display: grid; align-items: end;
-  aspect-ratio: 9 / 14; border-radius: 16px; text-decoration: none;
-  background: radial-gradient(ellipse at top right,#4c3e83,transparent 72%),#201939;
+  --cover-ink: #e9ddff;
+  --cover-accent: #b182ff;
+  --cover-base: #251449;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: end;
+  aspect-ratio: 9 / 12;
+  padding: clamp(13px,2vw,19px);
+  border: 1px solid #ffffff29;
+  border-radius: 16px;
+  text-decoration: none;
+  background:
+    linear-gradient(0deg,#100d1be8 0%,transparent 74%),
+    radial-gradient(ellipse at 90% 10%,color-mix(in srgb,var(--cover-accent) 33%,var(--cover-base)),var(--cover-base) 73%);
 }
-.flix-rail .flix-cover, .jow-admin #detail a.flix-cover { color: #fff; }
-.flix-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-.flix-cover::after { content: ''; position: absolute; inset: 20% 0 0; background: linear-gradient(transparent, #120d20 99%); z-index: -1; }
-.flix-play { position: absolute; top: 10px; right: 10px; padding: 4px 9px; background: #160f28bd; border-radius: 999px; }
-.flix-caption { display: grid; gap: 3px; padding: 12px; font-size: .84rem; overflow-wrap: anywhere; }
-.flix-credit { display:flex; align-items:center; gap:7px; margin-bottom:4px; font-weight:650; }
-.flix-credit .jow-avatar { width:34px; height:34px; border:2px solid #e1d6ff; font-size:.72rem; }
-.flix-cover { box-shadow:inset 0 0 0 1px #ffffff32; }
-.flix-cover::after { background:linear-gradient(transparent, #120d20e8 69%, #120d20 100%); }
-.flix-caption small { color: #ded6eb; }
+.flix-cover[data-palette="1"] { --cover-ink:#ffe8c8; --cover-accent:#ffae61; --cover-base:#50231e; }
+.flix-cover[data-palette="2"] { --cover-ink:#d0fff3; --cover-accent:#69e4c0; --cover-base:#0f403c; }
+.flix-cover::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 145%;
+  aspect-ratio: 1;
+  top: -36%;
+  left: 20%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at center,transparent 0 13px,var(--cover-accent) 14px 15px,transparent 16px 27px);
+  opacity: .45;
+  transform: rotate(-20deg) scaleY(.7);
+  pointer-events: none;
+}
+.flix-rail .flix-cover, .jow-admin #detail a.flix-cover { color: var(--cover-ink); }
+.flix-cover-title {
+  font-size: clamp(1.12rem,2.3vw,1.6rem);
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.flix-play {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ffffff55;
+  border-radius: 50%;
+  color: #fff;
+  background: #100d1bd9;
+}
+.flix-caption { display:grid; gap:4px; padding:9px 2px 0; font-size:.8rem; overflow-wrap:anywhere; }
+.flix-credit { display:flex; align-items:center; gap:7px; font-weight:650; }
+.flix-credit .jow-avatar { width:30px; height:30px; border:2px solid var(--line); font-size:.68rem; }
+.flix-credit small { color:var(--text); }
 .flix-drive-link { display: block; margin-top: 8px; font-size: .8rem; }
 .flix-card > button { margin-top: 7px; font-size: .76rem; }
 .profile-photo { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-block:14px; }
@@ -1103,6 +1150,12 @@ function updateSentVideoCount(count) {
   const label = count === 1 ? ' vídeo no JowFlix' : ' vídeos no JowFlix';
   el('sentVideoCount').textContent = count + label;
 }
+function flixCoverTitle(filename) {
+  const title = filename.replace(/\.[a-z0-9]{2,6}$/i,'')
+    .replace(/^\d{4}-\d{2}-\d{2}(?:[\s_-]+|$)/,'').replace(/_+/g,' ').trim();
+  return title || filename;
+}
+
 function showDriveFiles(files,author) {
   const region = el('driveFiles');
   region.replaceChildren();
@@ -1132,6 +1185,7 @@ function showDriveFiles(files,author) {
     try { url = new URL(file.drive_url); } catch {}
     const canOpen = url?.origin === 'https://drive.google.com';
     const cover = node(canOpen ? 'a' : 'div',undefined,'flix-cover');
+    cover.dataset.palette = String(Number(file.dia.slice(-2)) % 3);
     if (canOpen) {
       cover.href = url.href;
       cover.target = '_blank';
@@ -1141,21 +1195,16 @@ function showDriveFiles(files,author) {
       play.setAttribute('aria-hidden','true');
       cover.append(play);
     }
-    if (file.miniatura_jpeg?.startsWith('data:image/jpeg;base64,')) {
-      const image = node('img');
-      image.alt = '';
-      image.loading = 'lazy';
-      image.onerror = () => image.remove();
-      image.src = file.miniatura_jpeg;
-      cover.append(image);
-    }
+    const title = node('strong',flixCoverTitle(file.nome),'flix-cover-title');
+    title.title = file.nome;
+    cover.append(title);
     const caption = node('span',undefined,'flix-caption');
     if (author?.nome) {
       const credit = node('span',undefined,'flix-credit');
       credit.append(avatar(author.nome,author.photo),node('small',author.nome));
       caption.append(credit);
     }
-    caption.append(node('strong',file.nome),node('small',file.dia.split('-').reverse().join('/') +
+    caption.append(node('small',file.dia.split('-').reverse().join('/') +
       ' · ' + (file.tamanho / 1024 / 1024).toFixed(1) + ' MB'));
     const uploadedAt = file.criado_em ? new Date(file.criado_em) : null;
     const uploadLabel = uploadedAt && Number.isFinite(uploadedAt.getTime())
@@ -1164,8 +1213,7 @@ function showDriveFiles(files,author) {
       }).format(uploadedAt)
       : '';
     if (uploadLabel) caption.append(node('small','Enviado em ' + uploadLabel));
-    cover.append(caption);
-    item.append(cover);
+    item.append(cover,caption);
     if (current.admin && canOpen) {
       const open = node('a','Abrir no Drive','flix-drive-link');
       open.href = url.href;
