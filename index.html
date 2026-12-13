@@ -653,6 +653,9 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
   border-radius: 50%; background: #e6bb62; color: #68420f;
   font-size: 1.8rem; box-shadow: inset 0 0 0 3px #fff3c3,0 4px 12px #a7773050;
 }
+.achievement-banner { flex-wrap: wrap; }
+.achievement-banner > div:nth-child(2) { flex: 1 1 180px; min-width: 0; }
+#achievementPreview { margin-inline-start: auto; }
 .achievement-banner h2 { font-size: clamp(1.2rem,3vw,1.75rem); }
 .achievement-banner p { margin: 5px 0 0; }
 body[data-theme="dark"] .achievement-banner {
@@ -714,6 +717,7 @@ body[data-theme="dark"] #app[data-achievement] #metrics .contact-stage { color: 
 <section id="achievementBanner" class="achievement-banner" aria-live="polite" hidden>
 <div class="achievement-medal" aria-hidden="true">✦</div>
 <div><h2 id="achievementTitle"></h2><p id="achievementText"></p></div>
+<button id="achievementPreview" class="secondary" type="button" hidden>Testar comemoração</button>
 </section>
 <nav id="profileMobileSections" class="mobile-sections" aria-label="Seções do painel" hidden>
 <button type="button" class="secondary" data-panel-view="resumo" aria-pressed="true">Resumo</button>
@@ -1091,6 +1095,7 @@ function showAchievement(contacts, unit, closed) {
 
   el('app').dataset.achievement = stage;
   el('achievementBanner').hidden = false;
+  el('achievementPreview').hidden = !current.admin;
   el('achievementTitle').textContent = stage === 'maxima' ? '🏆 Meta máxima conquistada!' : 'Primeira meta conquistada!';
   const name = model.author?.nome || (!current.admin ? current.nome : person.selectedOptions[0]?.text) || '';
   el('achievementText').textContent = name + (name ? ', ' : '') +
@@ -1107,6 +1112,11 @@ function showAchievement(contacts, unit, closed) {
     localStorage.setItem(key,'1');
     if (stage === 'maxima') localStorage.setItem('jow-achievement:' + JSON.stringify([name,unit.id,month.value,'primeira']),'1');
   } catch {}
+  playAchievementConfetti();
+}
+
+function playAchievementConfetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   document.querySelector('.achievement-confetti')?.remove();
   const confetti = node('div',undefined,'achievement-confetti');
   confetti.setAttribute('aria-hidden','true');
@@ -1121,6 +1131,10 @@ function showAchievement(contacts, unit, closed) {
   document.body.append(confetti);
   setTimeout(() => confetti.remove(),3100);
 }
+el('achievementPreview').onclick = () => {
+  if (current?.admin && !el('achievementBanner').hidden) playAchievementConfetti();
+};
+
 async function loadDashboard() {
   const requestId = ++loadId;
   if (!month.value || (current.admin && !person.value)) {clearAchievement();el('detail').hidden = true;return;}
