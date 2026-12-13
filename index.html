@@ -684,6 +684,95 @@ body[data-theme="dark"] #app[data-achievement] #metrics .contact-stage { color: 
   .achievement-banner { padding: 12px; gap: 10px; }
   .achievement-medal { width: 40px; height: 40px; font-size: 1.45rem; }
 }
+
+/* The achievement accent follows the entire individual dashboard. */
+body:has(#app[data-achievement]) {
+  --victory-accent: #8c5f16;
+  --victory-button: #875813;
+  --victory-header: #352412;
+  --victory-glow: #e9bf7138;
+  --victory-canvas: #fcf5e7;
+  --victory-card: #fffdf6;
+  --victory-input: #fcf5e6;
+  --victory-line: #dbc69f;
+  --victory-text: #382614;
+  --victory-muted: #765d3c;
+}
+body[data-theme="dark"]:has(#app[data-achievement]) {
+  --victory-accent: #ffdb92;
+  --victory-button: #99661e;
+  --victory-header: #1f180f;
+  --victory-glow: #c8902938;
+  --victory-canvas: #17130e;
+  --victory-card: #241d14;
+  --victory-input: #30261a;
+  --victory-line: #5c472c;
+  --victory-text: #f9f0e0;
+  --victory-muted: #d4bf9c;
+}
+body:has(#app[data-achievement^="completa"]) {
+  --victory-accent: #17634e;
+  --victory-button: #17634e;
+  --victory-header: #143c32;
+  --victory-glow: #6bb89e40;
+  --victory-canvas: #e9f7f0;
+  --victory-card: #f9fffc;
+  --victory-input: #edf8f2;
+  --victory-line: #a6d0c1;
+  --victory-text: #193b32;
+  --victory-muted: #47665b;
+}
+body[data-theme="dark"]:has(#app[data-achievement^="completa"]) {
+  --victory-accent: #9de6cb;
+  --victory-button: #176e58;
+  --victory-header: #0c2921;
+  --victory-glow: #5adbb93c;
+  --victory-canvas: #0c1c18;
+  --victory-card: #142b24;
+  --victory-input: #1b382e;
+  --victory-line: #365c4f;
+  --victory-text: #e8fbf3;
+  --victory-muted: #abd2c3;
+}
+body:has(#app[data-achievement]) {
+  --bg: var(--victory-canvas);
+  --panel: var(--victory-card);
+  --line: var(--victory-line);
+  --text: var(--victory-text);
+  --muted: var(--victory-muted);
+  --blue: var(--victory-accent);
+  --admin-canvas: var(--victory-canvas);
+  --admin-surface: var(--victory-card);
+  --admin-line: var(--victory-line);
+  --admin-ink: var(--victory-text);
+  --admin-muted: var(--victory-muted);
+  --admin-accent: var(--victory-accent);
+  --admin-input: var(--victory-input);
+  --admin-button: var(--victory-button);
+  --admin-header: var(--victory-header);
+  background: radial-gradient(ellipse at top, var(--victory-glow), transparent 46rem), var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+body:has(#app[data-achievement]) > header { background: var(--victory-header); color: #fff9e9; }
+body:has(#app[data-achievement]) > header .logo span { color: #ffda90; }
+body:has(#app[data-achievement]) > header .bar-actions button { color: #fff9e9; background: #ffffff15; border-color: #ffffff45; }
+#app[data-achievement] > .title,
+#app[data-achievement] .panel,
+#app[data-achievement] .achievement-banner {
+  border-color: var(--line);
+  background: radial-gradient(ellipse at 100% 0%, var(--victory-glow), transparent 70%), var(--panel);
+  color: var(--text);
+}
+#app[data-achievement] > .title { border-top: 3px solid var(--blue); box-shadow: 0 8px 28px var(--victory-glow); }
+#app[data-achievement] .metric { border-top-color: var(--blue); }
+#app[data-achievement] .metric.gain strong, #app[data-achievement] #metrics .metric:first-child .contact-stage { color: var(--blue); }
+#app[data-achievement] #metrics .metric:first-child { background: color-mix(in srgb,var(--blue) 10%,var(--panel)); border-color: var(--line); }
+#app[data-achievement] .achievement-banner { border-color: var(--blue); }
+#app[data-achievement] .achievement-medal { background: var(--victory-button); color: #fff; box-shadow: inset 0 0 0 3px #ffffff69; }
+#app[data-achievement] :is(input,select,textarea,th,.agenda-list,.day:not(.saved,.pending,.done)) { background: var(--victory-input); border-color: var(--line); }
+#app[data-achievement] button:not(.secondary,.day) { background: var(--victory-button); color: #fff; }
+#app[data-achievement] :is(a,summary):not(.flix-cover) { color: var(--blue); }
 </style>
 </head>
 <body>
@@ -1088,19 +1177,22 @@ function clearAchievement() {
   document.querySelector('.achievement-confetti')?.remove();
 }
 
-function showAchievement(contacts, unit, closed) {
-  const stage = unit.meta_maxima > 0 && contacts >= unit.meta_maxima ? 'maxima'
-    : unit.meta_inicial > 0 && contacts >= unit.meta_inicial ? 'primeira' : null;
+function showAchievement(contacts, videos, videoTarget, unit, closed) {
+  const first = unit.meta_inicial > 0 && contacts >= unit.meta_inicial;
+  const maximum = unit.meta_maxima > 0 && contacts >= unit.meta_maxima;
+  const complete = first && videoTarget > 0 && videos >= videoTarget;
+  const stage = complete ? (maximum ? 'completa-maxima' : 'completa') : maximum ? 'maxima' : first ? 'primeira' : null;
   if (!stage) { clearAchievement(); return; }
 
   el('app').dataset.achievement = stage;
   el('achievementBanner').hidden = false;
   el('achievementPreview').hidden = !current.admin;
-  el('achievementTitle').textContent = stage === 'maxima' ? '🏆 Meta máxima conquistada!' : 'Primeira meta conquistada!';
+  el('achievementTitle').textContent = complete ? '🏆 100% de eficiência conquistada!' : maximum ? 'Meta máxima de contatos conquistada!' : 'Primeira meta de contatos conquistada!';
   const name = model.author?.nome || (!current.admin ? current.nome : person.selectedOptions[0]?.text) || '';
   el('achievementText').textContent = name + (name ? ', ' : '') +
-    (stage === 'maxima' ? 'você chegou ao nível máximo de contatos. Parabéns pela entrega!'
-      : 'parabéns pela conquista! ' + (closed ? 'Sua entrega fez a diferença.' : 'Agora vamos em busca da meta máxima.'));
+    (complete ? 'parabéns! Você atingiu as metas de contatos e vídeos.' + (maximum ? ' E chegou à meta máxima de contatos!' : '')
+      : maximum ? 'parabéns por conquistar a meta máxima de contatos!' + (closed ? '' : ' Agora é hora de focar na meta de vídeos.')
+      : 'parabéns pela conquista nos contatos!' + (closed ? '' : ' Siga evoluindo nos vídeos e rumo à meta máxima de contatos.'));
 
   if (current.admin || closed || month.value !== today.slice(0,7) ||
       matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1110,7 +1202,9 @@ function showAchievement(contacts, unit, closed) {
   try {
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key,'1');
-    if (stage === 'maxima') localStorage.setItem('jow-achievement:' + JSON.stringify([name,unit.id,month.value,'primeira']),'1');
+    if (maximum || complete) localStorage.setItem('jow-achievement:' + JSON.stringify([name,unit.id,month.value,'primeira']),'1');
+    if (maximum) localStorage.setItem('jow-achievement:' + JSON.stringify([name,unit.id,month.value,'maxima']),'1');
+    if (complete) localStorage.setItem('jow-achievement:' + JSON.stringify([name,unit.id,month.value,'completa']),'1');
   } catch {}
   playAchievementConfetti();
 }
@@ -1163,7 +1257,6 @@ async function loadDashboard() {
   const sum = key => days.reduce((total,row) => total + row[key],0);
   const contacts = closed?.contatos ?? sum('contatos');
   const videos = closed?.videos ?? sum('videos');
-  showAchievement(contacts,unit,closed);
   const bonusTotal = closed ? closed.bonus_contatos + closed.bonus_videos + closed.bonus_comentarios : null;
   el('subtitle').textContent = unit.nome + (closed ? ' · Fechamento aprovado' : ' · Acompanhamento do mês');
   const firstGoal = contacts < unit.meta_inicial;
@@ -1206,6 +1299,9 @@ async function loadDashboard() {
   const length = new Date(Date.UTC(year,index,0)).getUTCDate();
   const currentDay = !closed && month.value === today.slice(0,7) ? Number(today.slice(8)) : 0;
   const weeks = videoWeekTotals(days, first, length);
+  const eligibleDays = days.filter(row => row.dia <= today);
+  showAchievement(closed?.contatos ?? eligibleDays.reduce((sum,row)=>sum+row.contatos,0),
+    closed?.videos ?? eligibleDays.reduce((sum,row)=>sum+row.videos,0),weeks.length * 2,unit,closed);
   showVideoWeeks(weeks, currentDay);
   const tips = automaticFeedback({days,closed,unit,weeks,monthValue:month.value,monthLength:length,today});
   showContactDays(days, month.value, length);
