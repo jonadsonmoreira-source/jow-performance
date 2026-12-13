@@ -636,6 +636,51 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
   }
   .mobile-sections button, .rank-summary { overflow-wrap: anywhere; }
 }
+
+#app[data-achievement] > .title {
+  border-color: #bc8e38;
+  box-shadow: 0 0 0 1px #d6a84b33, 0 8px 26px #9c6c1420;
+}
+.achievement-banner {
+  display: flex; align-items: center; gap: 16px; padding: clamp(14px,3vw,24px);
+  margin-block: 12px; border: 1px solid #dba847; border-radius: 16px;
+  background: radial-gradient(ellipse at 0 0,#ddb25d3b,transparent 70%),
+    linear-gradient(120deg,#fff9ea,#f9ecd1);
+  color: #68420f;
+}
+.achievement-medal {
+  flex: none; width: 50px; height: 50px; display: grid; place-items: center;
+  border-radius: 50%; background: #e6bb62; color: #68420f;
+  font-size: 1.8rem; box-shadow: inset 0 0 0 3px #fff3c3,0 4px 12px #a7773050;
+}
+.achievement-banner h2 { font-size: clamp(1.2rem,3vw,1.75rem); }
+.achievement-banner p { margin: 5px 0 0; }
+body[data-theme="dark"] .achievement-banner {
+  background: radial-gradient(ellipse at 0 0,#ac741c42,transparent 75%), #292116;
+  color: #ffdf9e;
+}
+#app[data-achievement] #metrics .metric:first-child {
+  border-color: #d6a84b; background: color-mix(in srgb,#d6a84b 11%,var(--panel));
+}
+#app[data-achievement] #metrics .contact-stage { color: #855717; }
+body[data-theme="dark"] #app[data-achievement] #metrics .contact-stage { color: #ffdd96; }
+.achievement-confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 25; }
+.achievement-confetti span {
+  position: absolute; top: -20px; left: var(--left);
+  width: 7px; height: 13px; border-radius: 2px;
+  background: var(--color); opacity: 0;
+  animation: achievement-fall 2.3s var(--delay) ease-in forwards;
+}
+@keyframes achievement-fall {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(105vh) rotate(650deg); }
+}
+@media (prefers-reduced-motion: reduce) { .achievement-confetti { display: none; } }
+@media (max-width: 720px) {
+  .achievement-banner { padding: 12px; gap: 10px; }
+  .achievement-medal { width: 40px; height: 40px; font-size: 1.45rem; }
+}
 </style>
 </head>
 <body>
@@ -666,6 +711,10 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
 <div><div class="admin-nav"><button id="backToTeam" type="button" class="secondary" hidden>← Voltar à equipe</button></div><h1 id="welcome"></h1><div id="subtitle" class="muted"></div></div>
 <div class="admin-controls"><label id="personControl" hidden>Consultar colaboradora<select id="person"></select></label><label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12" required></label></div>
 </div>
+<section id="achievementBanner" class="achievement-banner" aria-live="polite" hidden>
+<div class="achievement-medal" aria-hidden="true">✦</div>
+<div><h2 id="achievementTitle"></h2><p id="achievementText"></p></div>
+</section>
 <nav id="profileMobileSections" class="mobile-sections" aria-label="Seções do painel" hidden>
 <button type="button" class="secondary" data-panel-view="resumo" aria-pressed="true">Resumo</button>
 <button type="button" class="secondary" data-panel-view="rotina" aria-pressed="false">Rotina</button>
@@ -1027,9 +1076,54 @@ function automaticFeedback({days,closed,unit,weeks,monthValue,monthLength,today}
   }
   return notes;
 }
+const seenAchievements = new Set();
+
+function clearAchievement() {
+  delete el('app').dataset.achievement;
+  el('achievementBanner').hidden = true;
+  document.querySelector('.achievement-confetti')?.remove();
+}
+
+function showAchievement(contacts, unit, closed) {
+  const stage = unit.meta_maxima > 0 && contacts >= unit.meta_maxima ? 'maxima'
+    : unit.meta_inicial > 0 && contacts >= unit.meta_inicial ? 'primeira' : null;
+  if (!stage) { clearAchievement(); return; }
+
+  el('app').dataset.achievement = stage;
+  el('achievementBanner').hidden = false;
+  el('achievementTitle').textContent = stage === 'maxima' ? '🏆 Meta máxima conquistada!' : 'Primeira meta conquistada!';
+  const name = model.author?.nome || (!current.admin ? current.nome : person.selectedOptions[0]?.text) || '';
+  el('achievementText').textContent = name + (name ? ', ' : '') +
+    (stage === 'maxima' ? 'você chegou ao nível máximo de contatos. Parabéns pela entrega!'
+      : 'parabéns pela conquista! ' + (closed ? 'Sua entrega fez a diferença.' : 'Agora vamos em busca da meta máxima.'));
+
+  if (current.admin || closed || month.value !== today.slice(0,7) ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const key = 'jow-achievement:' + JSON.stringify([name,unit.id,month.value,stage]);
+  if (seenAchievements.has(key)) return;
+  seenAchievements.add(key);
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key,'1');
+    if (stage === 'maxima') localStorage.setItem('jow-achievement:' + JSON.stringify([name,unit.id,month.value,'primeira']),'1');
+  } catch {}
+  document.querySelector('.achievement-confetti')?.remove();
+  const confetti = node('div',undefined,'achievement-confetti');
+  confetti.setAttribute('aria-hidden','true');
+  const colors = ['#e9b950','#ffe3a0','#b69aff','#f9f4e9'];
+  for (let index = 0; index < 40; index++) {
+    const piece = node('span');
+    piece.style.setProperty('--left',Math.random() * 100 + '%');
+    piece.style.setProperty('--delay',Math.random() * .6 + 's');
+    piece.style.setProperty('--color',colors[index % colors.length]);
+    confetti.append(piece);
+  }
+  document.body.append(confetti);
+  setTimeout(() => confetti.remove(),3100);
+}
 async function loadDashboard() {
   const requestId = ++loadId;
-  if (!month.value || (current.admin && !person.value)) {el('detail').hidden = true;return;}
+  if (!month.value || (current.admin && !person.value)) {clearAchievement();el('detail').hidden = true;return;}
   const params = new URLSearchParams({mes:month.value,login:person.value});
   const next = await api('dashboard?' + params);
   if (requestId !== loadId) return;
@@ -1055,6 +1149,7 @@ async function loadDashboard() {
   const sum = key => days.reduce((total,row) => total + row[key],0);
   const contacts = closed?.contatos ?? sum('contatos');
   const videos = closed?.videos ?? sum('videos');
+  showAchievement(contacts,unit,closed);
   const bonusTotal = closed ? closed.bonus_contatos + closed.bonus_videos + closed.bonus_comentarios : null;
   el('subtitle').textContent = unit.nome + (closed ? ' · Fechamento aprovado' : ' · Acompanhamento do mês');
   const firstGoal = contacts < unit.meta_inicial;
@@ -1455,6 +1550,7 @@ function updateAdminView() {
   }
 }
 async function loadSelectedProfile() {
+  clearAchievement();
   updateAdminView();
   void loadRanking();
   const individual = Boolean(current?.admin && person.value && month.value);
@@ -1634,6 +1730,7 @@ async function init() {
   el('activate').hidden = true;
   const {me, setup} = await api('me');
   current = me;
+  clearAchievement();
   const photoVersion = ++photoRequest;
   el('profilePhoto').reset();
   fields('profilePhoto').photo.disabled = false;
