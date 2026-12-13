@@ -685,94 +685,61 @@ body[data-theme="dark"] #app[data-achievement] #metrics .contact-stage { color: 
   .achievement-medal { width: 40px; height: 40px; font-size: 1.45rem; }
 }
 
-/* The achievement accent follows the entire individual dashboard. */
+/* Achievement accents leave the readable, neutral dashboard surfaces in place. */
 body:has(#app[data-achievement]) {
-  --victory-accent: #8c5f16;
-  --victory-button: #875813;
-  --victory-header: #352412;
-  --victory-glow: #e9bf7138;
-  --victory-canvas: #fcf5e7;
-  --victory-card: #fffdf6;
-  --victory-input: #fcf5e6;
-  --victory-line: #dbc69f;
-  --victory-text: #382614;
-  --victory-muted: #765d3c;
-}
-body[data-theme="dark"]:has(#app[data-achievement]) {
-  --victory-accent: #ffdb92;
-  --victory-button: #99661e;
-  --victory-header: #1f180f;
-  --victory-glow: #c8902938;
-  --victory-canvas: #17130e;
-  --victory-card: #241d14;
-  --victory-input: #30261a;
-  --victory-line: #5c472c;
-  --victory-text: #f9f0e0;
-  --victory-muted: #d4bf9c;
-}
-body:has(#app[data-achievement^="completa"]) {
-  --victory-accent: #17634e;
-  --victory-button: #17634e;
-  --victory-header: #143c32;
-  --victory-glow: #6bb89e40;
-  --victory-canvas: #e9f7f0;
-  --victory-card: #f9fffc;
-  --victory-input: #edf8f2;
-  --victory-line: #a6d0c1;
-  --victory-text: #193b32;
-  --victory-muted: #47665b;
-}
-body[data-theme="dark"]:has(#app[data-achievement^="completa"]) {
-  --victory-accent: #9de6cb;
-  --victory-button: #176e58;
-  --victory-header: #0c2921;
-  --victory-glow: #5adbb93c;
-  --victory-canvas: #0c1c18;
-  --victory-card: #142b24;
-  --victory-input: #1b382e;
-  --victory-line: #365c4f;
-  --victory-text: #e8fbf3;
-  --victory-muted: #abd2c3;
-}
-body:has(#app[data-achievement]) {
-  --bg: var(--victory-canvas);
-  --panel: var(--victory-card);
-  --line: var(--victory-line);
-  --text: var(--victory-text);
-  --muted: var(--victory-muted);
-  --blue: var(--victory-accent);
-  --admin-canvas: var(--victory-canvas);
-  --admin-surface: var(--victory-card);
-  --admin-line: var(--victory-line);
-  --admin-ink: var(--victory-text);
-  --admin-muted: var(--victory-muted);
-  --admin-accent: var(--victory-accent);
-  --admin-input: var(--victory-input);
-  --admin-button: var(--victory-button);
-  --admin-header: var(--victory-header);
-  background: radial-gradient(ellipse at top, var(--victory-glow), transparent 46rem), var(--bg);
-  color: var(--text);
+  --victory-accent: #946716;
+  --victory-bright: #dcaf55;
+  --victory-glow: #d6a84b19;
+  background: radial-gradient(ellipse at top,var(--victory-glow),transparent 32rem), var(--bg);
   min-height: 100vh;
 }
-body:has(#app[data-achievement]) > header { background: var(--victory-header); color: #fff9e9; }
-body:has(#app[data-achievement]) > header .logo span { color: #ffda90; }
-body:has(#app[data-achievement]) > header .bar-actions button { color: #fff9e9; background: #ffffff15; border-color: #ffffff45; }
-#app[data-achievement] > .title,
-#app[data-achievement] .panel,
-#app[data-achievement] .achievement-banner {
+body[data-theme="dark"]:has(#app[data-achievement]) {
+  --victory-accent: #f2cb78;
+  --victory-bright: #f2cb78;
+  --victory-glow: #d6a84b17;
+}
+body:has(#app[data-achievement^="completa"]) {
+  --victory-accent:#17634e;
+  --victory-bright:#43a484;
+  --victory-glow:#43a4841a;
+}
+body[data-theme="dark"]:has(#app[data-achievement^="completa"]) {
+  --victory-accent:#9de6cb;
+  --victory-bright:#78d6b6;
+  --victory-glow:#78d6b619;
+}
+body:has(#app[data-achievement]) > header {
+  box-shadow: inset 0 -2px var(--victory-bright);
+}
+#app[data-achievement] > .title {
   border-color: var(--line);
-  background: radial-gradient(ellipse at 100% 0%, var(--victory-glow), transparent 70%), var(--panel);
+  border-top: 3px solid var(--victory-bright);
+  background: radial-gradient(ellipse at 100% 0%,var(--victory-glow),transparent 60%),var(--panel);
+  box-shadow: 0 6px 24px var(--victory-glow);
+}
+#app[data-achievement] .achievement-banner {
+  border-color: color-mix(in srgb,var(--victory-bright) 55%,var(--line));
+  background: radial-gradient(ellipse at 0 0,var(--victory-glow),transparent 85%),var(--panel);
   color: var(--text);
 }
-#app[data-achievement] > .title { border-top: 3px solid var(--blue); box-shadow: 0 8px 28px var(--victory-glow); }
-#app[data-achievement] .metric { border-top-color: var(--blue); }
-#app[data-achievement] .metric.gain strong, #app[data-achievement] #metrics .metric:first-child .contact-stage { color: var(--blue); }
-#app[data-achievement] #metrics .metric:first-child { background: color-mix(in srgb,var(--blue) 10%,var(--panel)); border-color: var(--line); }
-#app[data-achievement] .achievement-banner { border-color: var(--blue); }
-#app[data-achievement] .achievement-medal { background: var(--victory-button); color: #fff; box-shadow: inset 0 0 0 3px #ffffff69; }
-#app[data-achievement] :is(input,select,textarea,th,.agenda-list,.day:not(.saved,.pending,.done)) { background: var(--victory-input); border-color: var(--line); }
-#app[data-achievement] button:not(.secondary,.day) { background: var(--victory-button); color: #fff; }
-#app[data-achievement] :is(a,summary):not(.flix-cover) { color: var(--blue); }
+#app[data-achievement] .achievement-banner h2 { color: var(--victory-accent); }
+#app[data-achievement] .achievement-medal {
+  background: var(--victory-bright);
+  color: #16201b;
+  box-shadow: inset 0 0 0 3px #ffffff55;
+}
+#app[data-achievement] #metrics .metric:first-child {
+  background: var(--panel);
+  border-color: var(--line);
+  border-top: 3px solid var(--victory-bright);
+}
+#app[data-achievement] #metrics .metric:first-child .contact-stage { color: var(--victory-accent); }
+#app[data-achievement^="completa"] .metric.gain {
+  background: var(--panel);
+  border-color: var(--line);
+  border-top: 3px solid var(--victory-bright);
+}
+#app[data-achievement^="completa"] .metric.gain strong { color:var(--victory-accent); }
 
 .profile-menu-trigger { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; }
 .profile-menu-trigger .jow-avatar { width: 25px; height: 25px; font-size: .62rem; }
