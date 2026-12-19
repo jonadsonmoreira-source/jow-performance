@@ -47,6 +47,18 @@ async function listVideoRecords(accountId, first, end) {
   }
 }
 
+async function flixReviews(month) {
+  const reviews = await result(client.rpc('jow_flix_reviews_for_month',{p_month:month + '-01'}));
+  const byVideo = new Map();
+  for (const {videos,...reviewer} of reviews) {
+    for (const id of videos) {
+      if (!byVideo.has(id)) byVideo.set(id,[]);
+      byVideo.get(id).push(reviewer);
+    }
+  }
+  return byVideo;
+}
+
 const serializeClose = row => ({...row, colaboradora:row.colaboradoras?.nome, mes:row.mes.slice(0,7)});
 
 async function listAgenda(accountId, first, last) {
@@ -120,7 +132,32 @@ export async function api(path, body) {
     return {setup:false,me:{admin,nome:account?.nome || user.user_metadata?.nome || 'Administrador'}};
   }
   if (route === 'profile-photo') {
-    return result(client.rpc('jow_profile_photo',{p_photo:body?.photo ?? null,p_save: Boolean(body)}));
+    return result(client.rpc(admin ? 'jow_flix_admin_photo' : 'jow_profile_photo',{p_photo:body?.photo ?? null,p_save: Boolean(body)}));
+  }
+  if (route === 'flix-review') {
+    if (!admin) throw new Error('Acesso administrativo necessário.');
+    return result(client.rpc('jow_flix_review',{p_video:body.id,p_seen:body.seen}));
+  }
+  if (route === 'team-flix') {
+    if (!admin) throw new Error('Acesso administrativo necessário.');
+    const month = new URLSearchParams(query).get('mes');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Selecione um mês válido.');
+    const first = month + '-01';
+    const next = new Date(first + 'T00:00:00Z');
+    next.setUTCMonth(next.getUTCMonth()+1);
+    const files = [];
+    const pageSize = 100;
+    const end = next.toISOString().slice(0,10);
+    for (let start = 0; ; start += pageSize) {
+      const page = await result(client.from('video_arquivos')
+        .select('id,dia,nome,tamanho,drive_url,criado_em,colaboradoras(nome)')
+        .gte('dia',first).lt('dia',end).is('removido_em',null)
+        .order('criado_em',{ascending:false}).order('id').range(start,start + pageSize - 1));
+      files.push(...page);
+      if (page.length < pageSize) break;
+    }
+    const reviews = await flixReviews(month);
+    return files.map(file => ({...file,author:file.colaboradoras,reviews:reviews.get(file.id) ?? []}));
   }
   if (route === 'ranking') {
     const month = new URLSearchParams(query).get('mes');
@@ -201,7 +238,7 @@ export async function api(path, body) {
     const first = month + '-01';
     const next = new Date(first + 'T00:00:00Z');
     next.setUTCMonth(next.getUTCMonth()+1);
-    const [unit,days,history,entries,agenda,files,authorPhoto] = await Promise.all([
+    const [unit,days,history,entries,agenda,files,authorPhoto,reviews] = await Promise.all([
       result(client.from('unidades').select('*').eq('id',account.unidade).single()),
       result(client.from('diarios').select('dia,contatos,videos,comentarios').eq('colaboradora',account.id).gte('dia',first).lt('dia',next.toISOString().slice(0,10)).order('dia')),
       result(closures().eq('colaboradora',account.id)),
@@ -209,13 +246,14 @@ export async function api(path, body) {
       listAgenda(account.id).catch(() => null),
       result(activeVideos(client.from('video_arquivos').select('id,dia,nome,tamanho,drive_url,miniatura_jpeg,criado_em'),
         account.id,first,next.toISOString().slice(0,10)).order('criado_em',{ascending:false})),
-      result(client.rpc('jow_flix_author_photo',{p_author:account.id})).catch(() => null)
+      result(client.rpc('jow_flix_author_photo',{p_author:account.id})).catch(() => null),
+      flixReviews(month).catch(() => null)
     ]);
     const rows = history.map(serializeClose);
     const closed = rows.find(row=>row.mes===month);
     const total = days.reduce((sum,row)=>sum+row.contatos,0);
     const bonus = closed?.bonus_contatos ?? (total>=unit.meta_maxima ? 75000 : total===unit.meta_inicial ? 50000 : total>unit.meta_inicial || !days.length ? null : 0);
-    return {unit,days,history:rows,closed,bonus,feedback:entries,files,agenda,author:{nome:account.nome,photo:authorPhoto}};
+    return {unit,days,history:rows,closed,bonus,feedback:entries,files:files.map(file=>({...file,reviews:reviews?.get(file.id) ?? [],reviewsUnavailable:!reviews})),agenda,author:{nome:account.nome,photo:authorPhoto}};
   }
   if (route === 'day') {
     const account = await result(profile(user));

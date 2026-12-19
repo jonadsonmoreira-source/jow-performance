@@ -606,8 +606,9 @@ input[type="file"] { max-inline-size: 100%; text-overflow: ellipsis; }
   #app[data-profile-view="rotina"] [data-profile-section]:not([data-profile-section="rotina"]),
   #app[data-profile-view="videos"] [data-profile-section]:not([data-profile-section="videos"]),
   #app[data-profile-view="resultados"] [data-profile-section]:not([data-profile-section="resultados"]),
-  #app[data-admin-view="equipe"] [data-admin-section="fechamentos"],
-  #app[data-admin-view="fechamentos"] [data-admin-section="equipe"] { display: none; }
+  #app[data-admin-view="equipe"] [data-admin-section]:not([data-admin-section="equipe"]),
+  #app[data-admin-view="jowflix"] [data-admin-section]:not([data-admin-section="jowflix"]),
+  #app[data-admin-view="fechamentos"] [data-admin-section]:not([data-admin-section="fechamentos"]) { display: none; }
   .unit-welcome .muted { font-size: .86rem; }
   .profile-photo { margin-block: 8px; }
   #contactDays tr > td, #videoWeeks tr > td { padding-block: 5px; }
@@ -771,6 +772,11 @@ body:has(#app[data-achievement]) > header {
   .profile-dialog { padding: 16px; }
   .bar-actions .profile-menu-trigger { padding-inline: 7px; gap: 5px; }
 }
+
+.flix-reviews { display: grid; gap: 4px; margin-top: 6px; }
+.flix-reviewer { display:flex; align-items:center; gap:6px; font-size:.78rem; }
+.flix-reviewer .jow-avatar { width:24px; height:24px; font-size:.58rem; }
+.flix-review-button[aria-pressed="true"] { border-color:var(--blue); color:var(--blue); }
 </style>
 </head>
 <body>
@@ -835,12 +841,17 @@ body:has(#app[data-achievement]) > header {
 <section id="admin" hidden>
 <nav id="adminMobileSections" class="mobile-sections" aria-label="Seções do painel">
 <button type="button" class="secondary" data-panel-view="equipe" aria-pressed="true">Equipe</button>
+<button type="button" class="secondary" data-panel-view="jowflix" aria-pressed="false">JowFlix</button>
 <button type="button" class="secondary" data-panel-view="fechamentos" aria-pressed="false">Fechamentos</button>
 </nav>
 <section class="panel admin-history team-pulse" data-admin-section="equipe" aria-labelledby="teamPulseTitle">
 <h2 id="teamPulseTitle">Eficiência da equipe <span id="teamPulseMonth" class="pulse-month"></span></h2>
 <p class="pulse-caption">Contatos e vídeos publicados valem 50% cada na nota. A agenda mostra as demandas até hoje.</p>
 <div id="teamEfficiency" aria-live="polite"></div>
+</section>
+<section class="panel admin-history" data-admin-section="jowflix" aria-labelledby="adminFlixTitle">
+<h2 id="adminFlixTitle">JowFlix da equipe</h2>
+<div id="teamDriveFiles" aria-live="polite"></div>
 </section>
 <div class="panel admin-history" data-admin-section="fechamentos"><h2>Fechamentos aprovados</h2><div id="adminHistory" class="table"></div></div>
 </section>
@@ -920,7 +931,7 @@ body:has(#app[data-achievement]) > header {
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-capas-1';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-vistos-1';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -1366,8 +1377,7 @@ function flixCoverTitle(filename) {
   return title || filename;
 }
 
-function showDriveFiles(files,author) {
-  const region = el('driveFiles');
+function showDriveFiles(files,profileAuthor,region = el('driveFiles')) {
   region.replaceChildren();
   if (!files.length) {
     region.append(node('p','Nenhum vídeo enviado neste mês.','muted'));
@@ -1390,6 +1400,7 @@ function showDriveFiles(files,author) {
   }
   nav.hidden = files.length < 2;
   for (const file of files) {
+    const author = file.author ?? profileAuthor;
     const item = node('li',undefined,'flix-card');
     let url;
     try { url = new URL(file.drive_url); } catch {}
@@ -1424,6 +1435,41 @@ function showDriveFiles(files,author) {
       : '';
     if (uploadLabel) caption.append(node('small','Enviado em ' + uploadLabel));
     item.append(cover,caption);
+    const reviews = node('div',undefined,'flix-reviews');
+    const renderReviews = () => reviews.replaceChildren(...(file.reviews ?? []).map(reviewer => {
+      const line = node('span',undefined,'flix-reviewer');
+      if (reviewer.propria) line.dataset.own = 'true';
+      line.append(avatar(reviewer.nome,reviewer.propria ? current.photo : reviewer.foto),
+        node('span','Visto por ' + reviewer.nome));
+      return line;
+    }));
+    renderReviews();
+    item.append(reviews);
+    if (current.admin && !file.reviewsUnavailable) {
+      const review = node('button',undefined,'secondary flix-review-button');
+      review.type = 'button';
+      const renderButton = () => {
+        const seen = file.reviews?.some(reviewer=>reviewer.propria) ?? false;
+        review.setAttribute('aria-pressed',String(seen));
+        review.textContent = seen ? '✓ Visto por mim' : 'Marcar como visto';
+        review.setAttribute('aria-label',(seen ? 'Desmarcar como visto' : 'Marcar como visto') + ' · ' + file.nome);
+      };
+      renderButton();
+      review.onclick = handle(async () => {
+        const account = current;
+        const seen = !file.reviews?.some(reviewer=>reviewer.propria);
+        review.disabled = true;
+        try {
+          await api('flix-review',{id:file.id,seen});
+          if (current !== account) return;
+          file.reviews = (file.reviews ?? []).filter(reviewer=>!reviewer.propria);
+          if (seen) file.reviews.push({nome:current.nome,propria:true});
+          renderReviews();
+          renderButton();
+        } finally { review.disabled = false; }
+      });
+      item.append(review);
+    }
     if (current.admin && canOpen) {
       const open = node('a','Abrir no Drive','flix-drive-link');
       open.href = url.href;
@@ -1432,7 +1478,7 @@ function showDriveFiles(files,author) {
       open.setAttribute('aria-label','Abrir no Drive: ' + file.nome + (uploadLabel ? ', enviado em ' + uploadLabel : ''));
       item.append(open);
     }
-    if (current.admin) {
+    if (current.admin && region.id === 'driveFiles') {
       const remove = node('button','Mover para a lixeira','secondary');
       remove.type = 'button';
       remove.onclick = handle(async () => {
@@ -1664,7 +1710,25 @@ function updateAdminView() {
     el('subtitle').textContent = individual ? 'Acompanhamento individual' : 'Painel administrativo';
   }
 }
+let teamFlixRequest = 0;
+async function loadTeamFlix() {
+  const request = ++teamFlixRequest;
+  const account = current;
+  const selected = month.value;
+  if (!account?.admin || person.value || !selected) return;
+  const region = el('teamDriveFiles');
+  region.textContent = 'Carregando vídeos da equipe…';
+  try {
+    const files = await api('team-flix?mes=' + selected);
+    if (request === teamFlixRequest && current === account && month.value === selected) {
+      showDriveFiles(files,null,region);
+    }
+  } catch {
+    if (request === teamFlixRequest && current === account) region.textContent = 'Não foi possível carregar o JowFlix da equipe.';
+  }
+}
 async function loadSelectedProfile() {
+  void loadTeamFlix();
   clearAchievement();
   updateAdminView();
   void loadRanking();
@@ -1696,9 +1760,13 @@ function avatar(name, photo) {
 }
 
 function showProfilePhoto(photo) {
+  current.photo = photo;
   el('profileAvatar').replaceChildren(avatar(current.nome, photo));
   el('profileMenuAvatar').replaceChildren(avatar(current.nome, photo));
   el('profileName').textContent = current.nome;
+  for (const line of document.querySelectorAll('.flix-reviewer[data-own]')) {
+    line.firstElementChild.replaceWith(avatar(current.nome,photo));
+  }
   el('removePhoto').hidden = !photo;
 }
 
@@ -1821,7 +1889,7 @@ window.addEventListener('focus', () => {
 });
 
 el('openProfile').onclick = () => {
-  if (current && !current.admin && !el('profileDialog').open) el('profileDialog').showModal();
+  if (current && !el('profileDialog').open) el('profileDialog').showModal();
 };
 el('closeProfile').onclick = () => el('profileDialog').close();
 
@@ -1859,8 +1927,8 @@ async function init() {
   el('removePhoto').disabled = false;
   el('photoStatus').textContent = '';
   if (el('profileDialog').open) el('profileDialog').close();
-  el('openProfile').hidden = !me || me.admin;
-  if (me && !me.admin) {
+  el('openProfile').hidden = !me;
+  if (me) {
     showProfilePhoto(null);
     api('profile-photo').then(photo => {
       if (current === me && photoRequest === photoVersion) showProfilePhoto(photo);
