@@ -378,12 +378,12 @@ body.jow-admin[data-theme="light"] {
 }
 .jow-admin > header, body[data-theme="dark"] > header { background: var(--admin-header); }
 .jow-admin #app { font-family: Poppins, system-ui, sans-serif; }
-:is(.jow-admin,body[data-theme="dark"]) :is(#logout,#themeToggle,#backToTeam,#openProfile,#profileDialog button.secondary) {
+:is(.jow-admin,body[data-theme="dark"]) :is(#logout,#themeToggle,#backToTeam,#openProfile,#profileDialog button.secondary,#agendaMissedDialog button.secondary) {
   background: var(--admin-input); color: var(--text); border-color: var(--line); border-radius: 999px;
 }
 :is(.jow-admin,body[data-theme="dark"]) :is(#month,#person) { color-scheme: inherit; background: var(--admin-input); border-color: var(--line); }
 .jow-admin #detail .panel { border-radius: 22px; box-shadow: none; }
-:is(.jow-admin,body[data-theme="dark"]) #detail :is(input,select,textarea,th,.agenda-list,button.secondary,.day:not(.saved,.pending,.done)) {
+:is(.jow-admin,body[data-theme="dark"]) #detail :is(input,select,textarea,th,.agenda-list,button.secondary,.day:not(.saved,.pending,.done,.not-done)) {
   background: var(--admin-input); border-color: var(--line);
 }
 :is(.jow-admin,body[data-theme="dark"]) #detail button:not(.secondary,.day) { background: var(--admin-button); }
@@ -777,6 +777,16 @@ body:has(#app[data-achievement]) > header {
 .flix-reviewer { display:flex; align-items:center; gap:6px; font-size:.78rem; }
 .flix-reviewer .jow-avatar { width:24px; height:24px; font-size:.58rem; }
 .flix-review-button[aria-pressed="true"] { border-color:var(--blue); color:var(--blue); }
+
+.day.not-done, .calendar-key .not-done, .agenda-card.not-done .agenda-tag {
+  background: #ffe7e5; border-color: #dd9c95; color: #7a302d;
+}
+.agenda-list .agenda-card.not-done { border-inline-start-color: #bf5650; }
+.agenda-reason { white-space: pre-wrap; overflow-wrap: anywhere; }
+#agendaMissedTask { overflow-wrap: anywhere; }
+body[data-theme="dark"] #agendaMissedForm textarea, .jow-admin #agendaMissedForm textarea {
+  background: var(--admin-input); border-color: var(--line);
+}
 </style>
 </head>
 <body>
@@ -863,7 +873,7 @@ body:has(#app[data-achievement]) > header {
 <section id="metrics" class="grid" data-profile-section="resumo" aria-label="Indicadores do mês"></section>
 <div class="dashboard-row agenda-layout" data-profile-section="rotina">
 <div class="agenda-calendar-column">
-<section class="panel"><h2>Calendário e agenda</h2><div class="calendar-key" aria-label="Legenda do calendário"><span class="saved">Lançamento salvo</span><span class="pending">Demanda pendente</span><span class="done">Demandas concluídas</span></div><div id="calendar" class="calendar"></div></section>
+<section class="panel"><h2>Calendário e agenda</h2><div class="calendar-key" aria-label="Legenda do calendário"><span class="saved">Lançamento salvo</span><span class="pending">Demanda pendente</span><span class="done">Demandas concluídas</span><span class="not-done">Demanda não executada</span></div><div id="calendar" class="calendar"></div></section>
 <section id="entry" class="panel" hidden>
 <h2 id="entryTitle">Lançamento diário</h2>
 <p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
@@ -883,6 +893,18 @@ body:has(#app[data-achievement]) > header {
 </form>
 </section>
 </div>
+<dialog id="agendaMissedDialog" class="profile-dialog" aria-labelledby="agendaMissedTitle">
+<h2 id="agendaMissedTitle">Demanda não executada</h2>
+<p id="agendaMissedTask" class="muted"></p>
+<form id="agendaMissedForm">
+<label>Justificativa <textarea name="justificativa" rows="4" maxlength="1000" required autofocus></textarea></label>
+<p id="agendaMissedError" role="alert" class="notice"></p>
+<div class="agenda-actions">
+<button type="submit">Confirmar</button>
+<button type="button" class="secondary" id="cancelAgendaMissed">Cancelar</button>
+</div>
+</form>
+</dialog>
 <section class="panel" data-profile-section="videos" aria-labelledby="driveTitle">
 <h2 id="driveTitle">JowFlix</h2>
 <details id="videoUpload" open><summary id="videoUploadLabel">Enviar vídeo</summary>
@@ -931,7 +953,7 @@ body:has(#app[data-achievement]) > header {
 </section>
 </main>
 <script type="module">
-import { api, firstAccess, recoveryLinkError } from './api.mjs?v=jowflix-vistos-1';
+import { api, firstAccess, recoveryLinkError } from './api.mjs?v=agenda-nao-executada-1';
 import { videoType, uploadChunks } from './drive-upload.mjs';
 let needsPassword = firstAccess;
 let pendingUpload = null, uploading = false;
@@ -1047,24 +1069,33 @@ function showAgenda() {
   }
   const list = node('ul',undefined,'agenda-list');
   for (const task of model.agenda.filter(item => !day || item.dia === day)) {
-    const item = node('li',undefined,task.concluida ? 'agenda-card done' : 'agenda-card');
+    const missed = Boolean(task.justificativa_nao_executada);
+    const finished = task.concluida || missed;
+    const item = node('li',undefined,task.concluida ? 'agenda-card done' : missed ? 'agenda-card not-done' : 'agenda-card');
     const meta = node('div',undefined,'agenda-meta');
-    meta.append(node('small',task.concluida ? 'Concluída' : 'Agendada','agenda-tag'));
+    meta.append(node('small',task.concluida ? 'Concluída' : missed ? 'Não executada' : 'Agendada','agenda-tag'));
     if (!day) meta.append(node('small',task.dia.split('-').reverse().join('/')));
     if (task.horario) meta.append(node('small',task.horario.slice(0,5)));
     item.append(meta,node('strong',task.titulo));
     if (task.observacao) item.append(node('div',task.observacao,'muted'));
-    const button = node('button',task.concluida ? 'Reabrir demanda' : 'Marcar como concluída','secondary');
+    if (missed) item.append(node('div','Justificativa · ' + task.justificativa_nao_executada,'agenda-reason muted'));
+    const button = node('button',finished ? 'Reabrir demanda' : 'Marcar como concluída','secondary');
     button.type = 'button';
     button.onclick = handle(async () => {
       button.disabled = true;
       try {
-        await api('agenda-status',{id:task.id,concluida:!task.concluida});
+        await api('agenda-status',{id:task.id,concluida:!finished});
         await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
       } finally { button.disabled = false; }
     });
     const actions = node('div',undefined,'agenda-actions');
     actions.append(button);
+    if (!finished) {
+      const notDone = node('button','Marcar como não executada','secondary');
+      notDone.type = 'button';
+      notDone.onclick = () => openAgendaMissed(task);
+      actions.append(notDone);
+    }
     const remove = node('button','Excluir','secondary agenda-delete');
     remove.type = 'button';
     remove.setAttribute('aria-label','Excluir demanda ' + task.titulo);
@@ -1324,7 +1355,9 @@ async function loadDashboard() {
   const saved = new Set(days.map(row => row.dia));
   const planned = new Map();
   for (const task of model.agenda ?? []) {
-    planned.set(task.dia, !task.concluida || planned.get(task.dia) === 'pending' ? 'pending' : 'done');
+    const previous = planned.get(task.dia);
+    const stage = task.concluida ? 'done' : task.justificativa_nao_executada ? 'not-done' : 'pending';
+    if (!previous || stage === 'not-done' || (stage === 'pending' && previous === 'done')) planned.set(task.dia,stage);
   }
   for (let day=1;day<=length;day++) {
     const date = month.value + '-' + String(day).padStart(2,'0');
@@ -1343,7 +1376,7 @@ async function loadDashboard() {
       const stage = planned.get(date);
       button.classList.add(stage);
       button.setAttribute('aria-label',button.getAttribute('aria-label') +
-        (stage === 'pending' ? ' · com demanda pendente' : ' · demandas concluídas'));
+        (stage === 'not-done' ? ' · com demanda não executada' : stage === 'pending' ? ' · com demanda pendente' : ' · demandas concluídas'));
     }
     calendar.append(button);
   }
@@ -1977,6 +2010,53 @@ async function init() {
   }
   await loadSelectedProfile();
 }
+let missedTask = null;
+let savingMissedTask = false;
+const missedDialog = el('agendaMissedDialog');
+const missedForm = el('agendaMissedForm');
+function openAgendaMissed(task) {
+  missedTask = task;
+  missedForm.reset();
+  el('agendaMissedError').textContent = '';
+  el('agendaMissedTask').textContent = task.titulo;
+  missedDialog.showModal();
+}
+el('cancelAgendaMissed').onclick = () => missedDialog.close();
+missedDialog.addEventListener('cancel', event => {
+  if (savingMissedTask) event.preventDefault();
+});
+missedForm.onsubmit = async event => {
+  event.preventDefault();
+  if (!missedTask || savingMissedTask) return;
+  const reason = missedForm.elements.justificativa.value.trim();
+  const error = el('agendaMissedError');
+  if (!reason) {
+    error.textContent = 'Escreva a justificativa antes de confirmar.';
+    missedForm.elements.justificativa.focus();
+    return;
+  }
+  const submit = missedForm.querySelector('button[type="submit"]');
+  const cancel = el('cancelAgendaMissed');
+  submit.disabled = cancel.disabled = savingMissedTask = true;
+  error.textContent = '';
+  try {
+    await api('agenda-status',{id:missedTask.id,concluida:false,justificativa:reason});
+  } catch (problem) {
+    error.textContent = problem.message || 'Não foi possível salvar a justificativa.';
+    return;
+  } finally {
+    submit.disabled = cancel.disabled = savingMissedTask = false;
+  }
+  missedDialog.close();
+  missedTask = null;
+  status('Demanda registrada como não executada.');
+  try {
+    await Promise.all([loadDashboard(), current.admin ? loadEfficiency() : null]);
+  } catch {
+    status('Justificativa salva. Atualize a página para conferir a demanda.');
+  }
+};
+
 el('agendaForm').onsubmit = handle(async () => {
   const form = el('agendaForm');
   const button = form.querySelector('button');
