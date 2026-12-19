@@ -65,7 +65,7 @@ async function listAgenda(accountId, first, last) {
   const tasks = [];
   const pageSize = 100;
   for (let start = 0; ; start += pageSize) {
-    let query = client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida').eq('colaboradora',accountId);
+    let query = client.from('agenda_demandas').select('id,dia,titulo,horario,observacao,concluida,justificativa_nao_executada').eq('colaboradora',accountId);
     if (first) query = query.gte('dia',first).lte('dia',last);
     const page = await result(query.order('dia').order('horario',{nullsFirst:false}).order('id')
       .range(start,start + pageSize - 1));
@@ -224,7 +224,13 @@ export async function api(path, body) {
     return {};
   }
   if (route === 'agenda-status') {
-    return result(client.from('agenda_demandas').update({concluida:body.concluida})
+    const reason = body.justificativa?.trim() ?? null;
+    if (reason !== null && (!reason || reason.length > 1000 || body.concluida)) {
+      throw new Error('Informe uma justificativa válida de até 1.000 caracteres.');
+    }
+    return result(client.from('agenda_demandas').update({
+      concluida:body.concluida,justificativa_nao_executada:reason
+    })
       .eq('id',body.id).select('id').single());
   }
   if (route === 'dashboard') {
