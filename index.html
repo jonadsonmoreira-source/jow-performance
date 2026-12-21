@@ -405,7 +405,7 @@ body[data-theme="dark"] #detail .metric.gain { background: #292217; border-color
 body[data-theme="dark"] #detail .metric.gain strong { color: #ffda99; }
 body[data-theme="dark"] #detail .contact-stage { color: #99e6c5; }
 .jow-admin #detail .agenda-actions .agenda-delete { color: #b9423c; }
-body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa; }
+body[data-theme="dark"] #detail .agenda-actions .agenda-delete { color: #ffb0aa; background: #382027; border-color: #75404a; }
 .jow-admin #detail :focus-visible, .jow-admin #themeToggle:focus-visible { outline-color: var(--admin-accent); }
 #videoUpload summary { margin-block: 12px; cursor: pointer; font-weight: 600; }
 @media (max-width: 720px) {
@@ -1096,7 +1096,7 @@ function showAgenda() {
       notDone.onclick = () => openAgendaMissed(task);
       actions.append(notDone);
     }
-    const remove = node('button','Excluir','secondary agenda-delete');
+    const remove = node('button','Excluir demanda','secondary agenda-delete');
     remove.type = 'button';
     remove.setAttribute('aria-label','Excluir demanda ' + task.titulo);
     remove.onclick = handle(async () => {
