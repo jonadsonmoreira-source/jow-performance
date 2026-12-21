@@ -1511,17 +1511,19 @@ function showDriveFiles(files,profileAuthor,region = el('driveFiles')) {
       open.setAttribute('aria-label','Abrir no Drive: ' + file.nome + (uploadLabel ? ', enviado em ' + uploadLabel : ''));
       item.append(open);
     }
-    if (current.admin && region.id === 'driveFiles') {
-      const remove = node('button','Mover para a lixeira','secondary');
+    if (region.id === 'driveFiles') {
+      const admin = current.admin;
+      const remove = node('button',admin ? 'Mover para a lixeira' : 'Excluir vídeo','secondary');
       remove.type = 'button';
       remove.onclick = handle(async () => {
         const identity = file.nome + (uploadLabel ? '\nEnviado em ' + uploadLabel : '');
-        if (!confirm('Mover este vídeo para a lixeira do Drive e retirar do JowFlix?\n\n' + identity)) return;
+        const question = admin ? 'Mover este vídeo para a lixeira do Drive e retirar do JowFlix?' : 'Excluir este vídeo do JowFlix?';
+        if (!confirm(question + '\n\n' + identity)) return;
         remove.disabled = true;
         try {
-          const removal = await api('drive',{action:'trash',fileId:file.id,colaboradora:person.value});
-          if (!removal.trashed) throw new Error('O Drive não confirmou a remoção.');
-          status('Vídeo movido para a lixeira do Drive e retirado do JowFlix.');
+          const removal = await api('drive',{action:admin ? 'trash' : 'remove',fileId:file.id,colaboradora:person.value});
+          if (admin ? !removal.trashed : !removal.removed) throw new Error('Não foi possível confirmar a remoção do vídeo.');
+          status(admin ? 'Vídeo movido para a lixeira do Drive e retirado do JowFlix.' : 'Vídeo excluído do JowFlix.');
           item.remove();
           if (region.contains(list)) {
             model.files = model.files.filter(video => video.id !== file.id);
