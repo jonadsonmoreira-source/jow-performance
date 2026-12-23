@@ -1620,7 +1620,7 @@ async function loadEfficiency() {
     || a.nome.localeCompare(b.nome,'pt-BR'));
   for (const [index,item] of rows.entries()) {
     const card = node('article',undefined,'pulse-card');
-    if (item.id === '963cb452-6f73-40f1-8f43-c8ea9fc71315') card.dataset.inactive = 'true';
+    if (item.nome?.trim().toLocaleLowerCase('pt-BR') === 'gleyci') card.dataset.inactive = 'true';
     card.style.setProperty('--pulse-delay',Math.min(index,5) * 55 + 'ms');
     const score = scoreOf(item);
     if (score) {
