@@ -396,6 +396,13 @@ body[data-theme="dark"] .day-save-status:not([data-error="true"]) { color: #99e6
 body:not(.jow-admin) #themeToggle { border-radius: 999px; }
 .jow-admin #admin > .team-pulse { background: radial-gradient(ellipse at 100% 0%,var(--admin-glow),transparent 58%),var(--admin-pulse); }
 .jow-admin .pulse-card { background: var(--admin-card); }
+.jow-admin .pulse-card[data-inactive="true"] {
+  background:
+    linear-gradient(135deg, rgb(230 78 98 / 19%), rgb(179 31 59 / 11%)),
+    var(--admin-card);
+  border-color: #ca6172;
+  box-shadow: inset 0 1px 0 rgb(255 167 181 / 28%);
+}
 .jow-admin .pulse-track { background: var(--admin-track); }
 .jow-admin[data-theme="light"] .pulse-score { color: #40316f; }
 .jow-admin[data-theme="light"] .pulse-card[data-heat="warm"] .pulse-score { color: #855204; }
@@ -1613,6 +1620,7 @@ async function loadEfficiency() {
     || a.nome.localeCompare(b.nome,'pt-BR'));
   for (const [index,item] of rows.entries()) {
     const card = node('article',undefined,'pulse-card');
+    if (item.id === '963cb452-6f73-40f1-8f43-c8ea9fc71315') card.dataset.inactive = 'true';
     card.style.setProperty('--pulse-delay',Math.min(index,5) * 55 + 'ms');
     const score = scoreOf(item);
     if (score) {
