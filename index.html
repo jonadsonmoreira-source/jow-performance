@@ -884,6 +884,7 @@ body[data-theme="dark"] #agendaMissedForm textarea, .jow-admin #agendaMissedForm
 <section id="entry" class="panel" hidden>
 <h2 id="entryTitle">Lançamento diário</h2>
 <p class="muted">No fim do dia, informe os contatos orgânicos e quantos vídeos foram publicados nessa data. Se não houve contatos ou vídeos, informe zero no campo correspondente.</p>
+<p class="muted"><strong>Contato válido é telefone único no mês:</strong> o mesmo cliente chamando de novo conta uma vez só. A conferência é feita pelo grupo de contatos da loja.</p>
 <form id="dayForm" class="fields"><label>Data<input name="dia" type="date" required></label><label>Contatos orgânicos<input name="contatos" type="number" min="0" max="1000000" required></label><label>Vídeos publicados<input name="videos" type="number" min="0" max="1000000" required></label><button id="saveDay">Salvar dia</button><p id="daySaveStatus" class="day-save-status" role="status"></p></form>
 </section>
 </div>
@@ -949,7 +950,7 @@ body[data-theme="dark"] #agendaMissedForm textarea, .jow-admin #agendaMissedForm
 <p class="muted">Confira os registros e os valores. A aprovação bloqueia os lançamentos do mês.</p>
 <form id="closeForm" class="fields">
 <label>Contatos (R$)<input name="contatos" type="number" min="0" max="10000" step=".01" required></label>
-<label>Vídeos<select name="videos"><option value="0">R$ 0,00</option><option value="30000">R$ 300,00</option><option value="45000">R$ 450,00</option></select></label>
+<label>Vídeos (R$)<input name="videos" type="number" min="0" max="450" step=".01" value="0" required></label><p class="muted">Bônus de vídeos proporcional: R$ 37,50 por vídeo publicado, teto de R$ 450,00.</p>
 <label>Comentários<select name="emDia" required><option value="">Selecione após conferir na Meta</option><option value="nao">Pendentes</option><option value="sim">Em dia</option></select></label>
 <label>Ajuda de imagem (R$)<input name="ajuda" type="number" min="0" max="10000" value="0" step=".01" required></label>
 <label>Justificativa<input name="nota" maxlength="2000" required></label>
@@ -2144,7 +2145,7 @@ el('closeForm').onsubmit = handle(async () => {
   if (!confirm('Aprovar e bloquear o mês ' + month.value + '?')) return;
   const form = fields('closeForm');
   await api('close',{login:person.value,mes:month.value,emDia:form.emDia.value==='sim',
-    bonusContatos:Math.round(form.contatos.valueAsNumber*100),bonusVideos:Number(form.videos.value),
+    bonusContatos:Math.round(form.contatos.valueAsNumber*100),bonusVideos:Math.min(45000,Math.round(form.videos.valueAsNumber*100)),
     ajuda:Math.round(form.ajuda.valueAsNumber*100),nota:form.nota.value});
   await Promise.all([loadTeam(), loadEfficiency()]);
   await loadDashboard();
